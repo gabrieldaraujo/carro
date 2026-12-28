@@ -144,29 +144,30 @@ function noPeriodo(v) {
 }
 function relatorios(v) {
   const l = noPeriodo(v), g = l.filter(custo), t = soma(g), anos = [...new Set(v.meus.map(r => r.data.slice(0, 4)))].sort().reverse();
+  const compra = soma(l.filter(r => r.grupo === 'Compra do carro'));
   const kms = l.map(r => +r.km).filter(Boolean), antes = v.meus.find(r => r.km && l.length && r.data < l[l.length - 1].data);
   const km = kms.length ? Math.max(...kms) - (antes ? +antes.km : Math.min(...kms)) : 0;
   const ab = l.filter(r => r.kml), fu = l.filter(r => r.tipo === 'abast');
   return `${topo('Relatórios', true)}<label class="campo"><span>Período</span><select id="periodo">${[['12', 'Últimos 12 meses'], ...anos.map(a => [a, a]), ['tudo', 'Desde o início']].map(([k, n]) => `<option value="${k}" ${k === periodo ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
-  <div><p class="mut">Gasto no período</p><div class="total">${rs(t)}</div></div>
+  <div><p class="mut">Gasto no período</p><div class="total">${rs(t)}</div>${compra ? `<p class="mut">Não inclui a compra do carro (${rs(compra)})</p>` : ''}</div>
   <div class="tres"><div><b>${nf(km)} km</b>rodados</div><div><b>${km ? rs(t / km) : '–'}</b>por km</div><div><b>${ab.length ? nf(soma(ab, r => r.trecho) / soma(ab, r => r.ltrecho), 1) + ' km/l' : '–'}</b>consumo</div></div>
   <section><h2>Para onde foi</h2>${GRUPOS.map(([n, c]) => { const x = soma(g.filter(r => grupoDe(r) === n)); return `<div class="grupo"><span>${n}</span><b>${rs(x)}</b><i style="--w:${t ? x / t * 100 : 0}%;--c:${c}"></i></div>`; }).join('')}</section>
-  <section><h2>Consumo por abastecimento (km/l)</h2><svg class="graf" id="graf" role="img" aria-label="Consumo em km por litro ao longo do período"></svg></section>
+  <section><h2>Consumo médio por ${periodo === 'tudo' ? 'ano' : 'mês'} (km/l)</h2><svg class="graf" id="graf" role="img" aria-label="Consumo em km por litro ao longo do período"></svg></section>
   <section><h2>Combustível</h2><div class="tres"><div><b>${nf(soma(fu, r => r.litros))} L</b>abastecidos</div><div><b>${fu.length ? rs(soma(fu) / soma(fu, r => r.litros)) : '–'}</b>média por litro</div><div><b>${fu.length}</b>abastecimentos</div></div></section>`;
 }
 function grafico(v) {
-  const s = $('#graf'), d = noPeriodo(v).filter(r => r.kml).reverse();
+  const s = $('#graf'), n = periodo === 'tudo' ? 4 : 7, m = new Map();
   if (!s) return;
-  if (d.length < 2) { s.outerHTML = '<p class="mut">Poucos abastecimentos no período para o gráfico.</p>'; return; }
-  const W = s.clientWidth, H = 190, ys = d.map(r => r.kml), a = Math.floor(Math.min(...ys) - .5), b = Math.ceil(Math.max(...ys) + .5);
-  const t0 = Date.parse(d[0].data), t1 = Date.parse(d[d.length - 1].data), X = r => 34 + (Date.parse(r.data) - t0) / (t1 - t0) * (W - 44), Y = n => 10 + (b - n) / (b - a) * (H - 40);
-  const passo = Math.max(1, Math.ceil((b - a) / 4));
-  let o = '';
-  for (let n = a; n <= b; n += passo) o += `<path d="M34 ${Y(n)}H${W - 8}" stroke="var(--line)"/><text x="26" y="${Y(n) + 4}" text-anchor="end">${n}</text>`;
-  o += `<path d="${d.map((r, i) => (i ? 'L' : 'M') + X(r).toFixed(1) + ' ' + Y(r.kml).toFixed(1)).join('')}" fill="none" stroke="var(--bar)" stroke-width="2.500" stroke-linejoin="round"/>`;
-  if (d.length < 30) o += d.map(r => `<circle cx="${X(r)}" cy="${Y(r.kml)}" r="3.500" fill="var(--bar)"/>`).join('');
-  const mm = r => MESES[r.data.slice(5, 7) - 1] + ' ' + r.data.slice(2, 4);
-  s.innerHTML = o + `<text x="34" y="${H - 6}">${mm(d[0])}</text><text x="${W - 8}" y="${H - 6}" text-anchor="end">${mm(d[d.length - 1])}</text>`;
+  for (const r of noPeriodo(v).filter(r => r.kml).reverse()) { const k = r.data.slice(0, n); m.set(k, [...(m.get(k) || []), r]); }
+  if (!m.size) { s.outerHTML = '<p class="mut">Nenhum consumo calculado neste período.</p>'; return; }
+  // Média ponderada: km rodados / litros, igual ao consumo do período.
+  const d = [...m].map(([k, l]) => [n === 4 ? k : MESES[k.slice(5) - 1], soma(l, r => r.trecho) / soma(l, r => r.ltrecho)]);
+  const W = s.clientWidth, H = 190, max = Math.max(...d.map(x => x[1])), c = W / d.length, larg = Math.min(44, c * .72);
+  s.setAttribute('aria-label', 'Consumo médio em km por litro: ' + d.map(([k, y]) => `${k}, ${nf(y, 1)}`).join('; '));
+  s.innerHTML = d.map(([k, y], i) => {
+    const h = y / max * (H - 48), x = c * i + c / 2, t = H - 24 - h;
+    return `<rect x="${(x - larg / 2).toFixed(1)}" y="${t.toFixed(1)}" width="${larg.toFixed(1)}" height="${h.toFixed(1)}" rx="6" fill="var(--bar)"/><text class="v" x="${x}" y="${(t - 7).toFixed(1)}" text-anchor="middle">${nf(y, 1)}</text><text x="${x}" y="${H - 6}" text-anchor="middle">${k}</text>`;
+  }).join('');
 }
 
 /* ---------- lembretes ---------- */

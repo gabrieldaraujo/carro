@@ -33,7 +33,7 @@ form{display:flex;flex-direction:column;gap:18px}.campo{display:flex;flex-direct
 .liga{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px}.liga input{width:26px;height:26px;accent-color:var(--bar);flex:none}.liga span span{display:block;font-size:14px;color:var(--mut)}
 .erro{color:light-dark(#b3261e,#ff8f86);font-size:15px;font-weight:600}
 .grupo{display:grid;grid-template-columns:1fr auto;gap:4px 12px;font-size:15px;margin-bottom:12px}.grupo i{grid-column:1/-1;height:10px;border-radius:5px;background:var(--soft);overflow:hidden}.grupo i::before{content:"";display:block;height:100%;width:var(--w);background:var(--c);border-radius:5px}
-.graf{width:100%;height:190px;display:block;font:13px Figtree,sans-serif}.graf text{fill:var(--mut)}
+.graf{width:100%;height:190px;display:block;font:12px Figtree,sans-serif}.graf text{fill:var(--mut)}.graf .v{fill:var(--ink);font-weight:600}
 .lem{border:0;background:var(--soft);border-radius:14px;padding:14px 16px;width:100%;text-align:left;display:flex;flex-direction:column;gap:8px}.lem .t{display:flex;justify-content:space-between;gap:10px;font-weight:600;font-size:17px}
 .lem i{height:8px;border-radius:4px;background:var(--line);overflow:hidden}.lem i::before{content:"";display:block;height:100%;width:var(--w);background:var(--bar)}
 .selo{font-size:13px;font-weight:600;padding:3px 10px;border-radius:12px;background:var(--bg);white-space:nowrap;align-self:center}.selo.Perto{background:#ffd95a;color:#2b2200}.selo.Vencido{background:#b3261e;color:#fff}
