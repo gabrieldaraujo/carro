@@ -66,7 +66,7 @@ const campoNum = (n, c) => n === '' || n == null || isNaN(n) ? '' : Number(n).to
 
 const I = {
   posto: '<path d="M4 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M3 21h12M7 7h4v4H7zM14 12h2a2 2 0 0 1 2 2v3a1.500 1.500 0 0 0 3 0V9l-3-3"/>', vaga: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M10 17V8h3a2.500 2.500 0 0 1 0 5h-3"/>',
-  gota: '<path d="M12 3c4 5 6 7.500 6 11a6 6 0 0 1-12 0c0-3.500 2-6 6-11z"/>', via: '<path d="M8 4 4 20M16 4l4 16M12 5v3M12 11v3M12 17v3"/>', nuvem: '<path d="M7 18a4 4 0 0 1-.500-8 6 6 0 0 1 11.500 1.500A3.300 3.300 0 0 1 17.500 18zM12 11v4"/>',
+  gira: '<path d="M20 11a8 8 0 0 0-14.500-3.500L4 9M4 4v5h5M4 13a8 8 0 0 0 14.500 3.500L20 15M20 20v-5h-5"/>', gota: '<path d="M12 3c4 5 6 7.500 6 11a6 6 0 0 1-12 0c0-3.500 2-6 6-11z"/>', via: '<path d="M8 4 4 20M16 4l4 16M12 5v3M12 11v3M12 17v3"/>', nuvem: '<path d="M7 18a4 4 0 0 1-.500-8 6 6 0 0 1 11.500 1.500A3.300 3.300 0 0 1 17.500 18zM12 11v4"/>',
   casa: '<path d="M4 11l8-7 8 7v9H4z"/>', lista: '<path d="M5 6h14M5 12h14M5 18h9"/>', graf: '<path d="M5 20v-7M12 20V5M19 20v-10"/>', sino: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>', mais: '<path d="M12 5v14M5 12h14"/>',
   chave: '<path d="M14.500 6a4 4 0 0 0-5 5L4 16.500V20h3.500L13 14.500a4 4 0 0 0 5-5L15.500 12 12 8.500z"/>', doc: '<path d="M6 3h8l4 4v14H6zM9 12h6M9 16h6"/>', volta: '<path d="M15 5l-7 7 7 7"/>', ajuste: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>', olho: '<path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="3"/>', olhoFora: '<path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12zM4 20L20 4"/>', clipe: '<path d="M19 11l-8 8a4.500 4.500 0 0 1-6.400-6.400l8.500-8.500a3 3 0 0 1 4.300 4.300l-8.400 8.400a1.500 1.500 0 0 1-2.200-2.200L14 7.500"/>', ok: '<path d="M5 12.500l4.500 4.500L19 7.500"/>'
 };
@@ -84,7 +84,12 @@ function ir(t, a = {}, sub = false) {
   if (sub) history.pushState({ t }, '');
   tela = t; arg = a; desenhar(); scrollTo(0, 0);
 }
+// Ao puxar para atualizar, o app reabre na mesma tela.
+const ABAS = ['inicio', 'historico', 'relatorios', 'lembretes'];
+function lembrarTela() { if (ABAS.includes(tela)) try { sessionStorage.setItem('tela', JSON.stringify([tela, filtro, periodo])); } catch { /* sem armazenamento de sessão */ } }
+function retomarTela() { try { const [t, f, p] = JSON.parse(sessionStorage.getItem('tela')); if (ABAS.includes(t)) { tela = t; filtro = f; periodo = p; } } catch { /* primeira abertura */ } }
 function desenhar() {
+  lembrarTela();
   const v = visao();
   $('#tela').innerHTML = ({ inicio, historico, relatorios, lembretes, form, formLembrete, ajustes, duvidas })[tela](v);
   $('#nav').innerHTML = [['inicio', 'Início', 'casa'], ['historico', 'Histórico', 'lista'], ['relatorios', 'Relatórios', 'graf'], ['lembretes', 'Lembretes', 'sino']]
@@ -102,8 +107,8 @@ function linha(r) {
 }
 function botaoSinc() {
   const n = E.fila.length;
-  const t = !E.conf.url ? (n ? `${n} no celular` : 'Conectar') : sincronizando ? 'Enviando' : n ? `${n} pendente${n > 1 ? 's' : ''}` : 'Em dia';
-  return `<button class="sinc ${n ? 'pend' : ''}" data-a="${E.conf.url ? 'sinc' : 'ajustes'}">${ic(n || !E.conf.url ? 'nuvem' : 'ok')}${t}</button>`;
+  const t = !E.conf.url ? (n ? `${n} no celular` : 'Conectar') : sincronizando ? (n ? 'Enviando' : 'Atualizando') : n ? `${n} pendente${n > 1 ? 's' : ''}` : 'Em dia';
+  return `<button class="sinc ${n ? 'pend' : ''}" data-a="${E.conf.url ? 'sinc' : 'ajustes'}">${ic(n || !E.conf.url ? 'nuvem' : sincronizando ? 'gira' : 'ok')}${t}</button>`;
 }
 function inicio(v) {
   const h = new Date(), mk = (d) => `${d.getFullYear()}-${p2(d.getMonth() + 1)}`;
@@ -404,6 +409,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) { si
 addEventListener('resize', () => { if (tela === 'relatorios') grafico(visao()); });
 
 const h = location.hash; if (h) history.replaceState(null, '', location.pathname);
+if (!h) retomarTela();
 desenhar();
 if (h === '#novo-abast') novo('abast'); else if (h === '#novo-pedagio') novo('Pedágio');
 sincronizar();
