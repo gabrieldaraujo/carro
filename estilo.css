@@ -15,7 +15,7 @@ svg.i{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .mut{color:var(--mut);font-size:14px}.total{font-size:clamp(38px,12.5vw,50px);font-weight:700;line-height:1.1;letter-spacing:-1.5px}
 .barras{display:flex;gap:10px;height:140px;align-items:stretch}.barras div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px;font-size:13px;color:var(--mut)}
 .barras i{width:100%;border-radius:8px;background:var(--barsoft);min-height:4px}.barras .on i{background:var(--bar)}.barras .on{color:var(--ink);font-weight:600}
-.tres{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;font-size:14px;color:var(--mut)}.tres b{display:block;font-size:19px;color:var(--ink);white-space:nowrap}
+.tres{text-align:center;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;font-size:14px;color:var(--mut)}.tres b{display:block;font-size:19px;color:var(--ink);white-space:nowrap}
 .atalhos{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.atalhos button{height:84px;border-radius:14px;background:var(--soft);font-size:13px;font-weight:600;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:0}
 .atalhos button:first-child{background:var(--bar);color:#fff;background:#c42163}
 .faixa{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;text-align:left;background:var(--warn);border-radius:12px;padding:13px 16px;min-height:48px}.faixa b{display:block}

@@ -3,7 +3,7 @@
 /* ---------- dados ---------- */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const VAZIO = { base: { regs: [], lembretes: [], duvidas: {}, docs: [] }, fila: [], conf: { url: '', chave: '' }, ultima: '', aviso: '', ocultar: false };
+const VAZIO = { base: { regs: [], lembretes: [], duvidas: {}, docs: [] }, fila: [], conf: { url: '', chave: '' }, ultima: '', aviso: '', ocultar: false, comCompra: false };
 let E;
 try { E = { ...structuredClone(VAZIO), ...JSON.parse(localStorage.getItem('carro') || '{}') }; } catch { E = structuredClone(VAZIO); }
 const gravar = () => {
@@ -143,15 +143,17 @@ function noPeriodo(v) {
   return v.meus.filter(r => r.data.startsWith(periodo));
 }
 function relatorios(v) {
-  const l = noPeriodo(v), g = l.filter(custo), t = soma(g), anos = [...new Set(v.meus.map(r => r.data.slice(0, 4)))].sort().reverse();
-  const compra = soma(l.filter(r => r.grupo === 'Compra do carro'));
+  const l = noPeriodo(v), g = l.filter(custo), anos = [...new Set(v.meus.map(r => r.data.slice(0, 4)))].sort().reverse();
+  const compra = soma(l.filter(r => r.grupo === 'Compra do carro')), com = compra && E.comCompra, t = soma(g) + (com ? compra : 0);
+  const partes = GRUPOS.map(([n, c]) => [n, c, soma(g.filter(r => grupoDe(r) === n))]).concat(com ? [['Compra do carro', '#2a9d94', compra]] : []);
   const kms = l.map(r => +r.km).filter(Boolean), antes = v.meus.find(r => r.km && l.length && r.data < l[l.length - 1].data);
   const km = kms.length ? Math.max(...kms) - (antes ? +antes.km : Math.min(...kms)) : 0;
   const ab = l.filter(r => r.kml), fu = l.filter(r => r.tipo === 'abast');
   return `${topo('Relatórios', true)}<label class="campo"><span>Período</span><select id="periodo">${[['12', 'Últimos 12 meses'], ...anos.map(a => [a, a]), ['tudo', 'Desde o início']].map(([k, n]) => `<option value="${k}" ${k === periodo ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
-  <div><p class="mut">Gasto no período</p><div class="total">${rs(t)}</div>${compra ? `<p class="mut">Não inclui a compra do carro (${rs(compra)})</p>` : ''}</div>
+  <div><p class="mut">Gasto no período</p><div class="total">${rs(t)}</div></div>
+  ${compra ? `<label class="liga"><span>Incluir a compra do carro<span>${rs(compra)} no total e no custo por km</span></span><input type="checkbox" id="com-compra" ${E.comCompra ? 'checked' : ''}></label>` : ''}
   <div class="tres"><div><b>${nf(km)} km</b>rodados</div><div><b>${km ? rs(t / km) : '–'}</b>por km</div><div><b>${ab.length ? nf(soma(ab, r => r.trecho) / soma(ab, r => r.ltrecho), 1) + ' km/l' : '–'}</b>consumo</div></div>
-  <section><h2>Para onde foi</h2>${GRUPOS.map(([n, c]) => { const x = soma(g.filter(r => grupoDe(r) === n)); return `<div class="grupo"><span>${n}</span><b>${rs(x)}</b><i style="--w:${t ? x / t * 100 : 0}%;--c:${c}"></i></div>`; }).join('')}</section>
+  <section><h2>Para onde foi</h2>${partes.map(([n, c, x]) => `<div class="grupo"><span>${n}</span><b>${rs(x)}</b><i style="--w:${t ? x / t * 100 : 0}%;--c:${c}"></i></div>`).join('')}</section>
   <section><h2>Consumo médio por ${periodo === 'tudo' ? 'ano' : 'mês'} (km/l)</h2><svg class="graf" id="graf" role="img" aria-label="Consumo em km por litro ao longo do período"></svg></section>
   <section><h2>Combustível</h2><div class="tres"><div><b>${nf(soma(fu, r => r.litros))} L</b>abastecidos</div><div><b>${fu.length ? rs(soma(fu) / soma(fu, r => r.litros)) : '–'}</b>média por litro</div><div><b>${fu.length}</b>abastecimentos</div></div></section>`;
 }
@@ -377,7 +379,7 @@ document.addEventListener('input', e => {
   else if (e.target.id === 'f-data') F.dataMexida = true;
   else if (/^f-(valor|preco|litros)$/.test(e.target.id)) calcular(e.target.id);
 });
-document.addEventListener('change', e => { if (e.target.id === 'periodo') { periodo = e.target.value; desenhar(); } });
+document.addEventListener('change', e => { if (e.target.id === 'periodo') { periodo = e.target.value; desenhar(); } if (e.target.id === 'com-compra') { E.comCompra = e.target.checked; gravar(); const y = scrollY; desenhar(); scrollTo(0, y); $('#com-compra')?.focus({ preventScroll: true }); } });
 document.addEventListener('submit', e => {
   e.preventDefault();
   if (e.target.id === 'fr') salvarForm();
