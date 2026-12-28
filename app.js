@@ -34,13 +34,15 @@ function visao() {
     else if (o.op === 'apagarLembrete') lem.delete(o.nome);
   }
   const L = [...regs.values()].sort((a, b) => a.data < b.data ? 1 : a.data > b.data ? -1 : (b.km || 0) - (a.km || 0));
-  let ant = null, litros = 0;
+  let ant = null, litros = 0, tanque = new Set();
   for (const r of [...L].reverse()) {
     if (r.tipo !== 'abast' || r.carro !== 'meu') continue;
-    delete r.kml; delete r.trecho; litros += r.litros;
-    if (!r.cheio) continue;
-    if (ant !== null && r.km > ant) { r.trecho = r.km - ant; r.ltrecho = litros; r.kml = r.trecho / litros; }
-    ant = r.km; litros = 0;
+    delete r.kml; delete r.trecho; delete r.queimou; litros += r.litros;
+    if (!r.cheio) { tanque.add(r.comb); continue; }
+    if (ant !== null && r.km > ant) { r.trecho = r.km - ant; r.ltrecho = litros; r.kml = r.trecho / litros;
+      // O trecho foi rodado com o que estava no tanque, não com o que entrou agora.
+      r.queimou = tanque.size === 1 ? [...tanque][0] : 'Mistura'; }
+    ant = r.km; litros = 0; tanque = new Set([r.comb]);
   }
   return { regs: L, meus: L.filter(r => r.carro === 'meu'), lembretes: [...lem.values()], duvidas: duv, km: Math.max(0, ...L.filter(r => r.carro === 'meu').map(r => +r.km || 0)) };
 }
@@ -160,7 +162,21 @@ function relatorios(v) {
   <div class="tres"><div><b>${nf(km)} km</b>rodados</div><div><b>${km ? rs(t / km) : '–'}</b>por km</div><div><b>${ab.length ? nf(soma(ab, r => r.trecho) / soma(ab, r => r.ltrecho), 1) + ' km/l' : '–'}</b>consumo</div></div>
   <section><h2>Para onde foi</h2>${partes.map(([n, c, x]) => `<div class="grupo"><span>${n}</span><b>${rs(x)}</b><i style="--w:${t ? x / t * 100 : 0}%;--c:${c}"></i></div>`).join('')}</section>
   <section><h2>Consumo médio por ${periodo === 'tudo' ? 'ano' : 'mês'} (km/l)</h2><svg class="graf" id="graf" role="img" aria-label="Consumo em km por litro ao longo do período"></svg></section>
-  <section><h2>Combustível</h2><div class="tres"><div><b>${nf(soma(fu, r => r.litros))} L</b>abastecidos</div><div><b>${fu.length ? rs(soma(fu) / soma(fu, r => r.litros)) : '–'}</b>média por litro</div><div><b>${fu.length}</b>abastecimentos</div></div></section>`;
+  <section><h2>Combustível</h2><div class="tres"><div><b>${nf(soma(fu, r => r.litros))} L</b>abastecidos</div><div><b>${fu.length ? rs(soma(fu) / soma(fu, r => r.litros)) : '–'}</b>média por litro</div><div><b>${fu.length}</b>abastecimentos</div></div></section>
+  ${porCombustivel(fu, ab)}`;
+}
+const CORCOMB = { 'Gas. Comum': 'var(--bar)', 'Gas. Aditivada': '#8c6fd1', Etanol: '#2a9d94' };
+function porCombustivel(fu, ab) {
+  const nomes = [...new Set([...fu.map(r => r.comb), ...ab.map(r => r.queimou)])].filter(Boolean), total = soma(fu);
+  const tipos = nomes.map(n => {
+    const f = fu.filter(r => r.comb === n), k = ab.filter(r => r.queimou === n), lt = soma(f, r => r.litros), km = soma(k, r => r.trecho);
+    return { n, vezes: f.length, lt, gasto: soma(f), preco: lt ? soma(f) / lt : 0, kml: km ? km / soma(k, r => r.ltrecho) : 0 };
+  }).sort((a, b) => b.gasto - a.gasto);
+  if (!tipos.length) return '';
+  return `<section><h2>Por tipo de combustível</h2>${tipos.map(t => `<div class="comb"><div class="grupo"><span>${esc(t.n)}</span><b>${t.vezes ? rs(t.gasto) : ''}</b><i style="--w:${total ? t.gasto / total * 100 : 0}%;--c:${CORCOMB[t.n] || '#e58a2b'}"></i></div>
+  <div class="tres"><div><b>${t.kml ? nf(t.kml, 1) + ' km/l' : '–'}</b>consumo</div><div><b>${t.preco ? rs(t.preco) : '–'}</b>por litro</div><div><b>${t.kml && t.preco ? rs(t.preco / t.kml) : '–'}</b>por km</div></div>
+  <p class="mut">${t.vezes ? `${t.vezes} abastecimento${t.vezes > 1 ? 's' : ''}, ${nf(t.lt)} L` : 'Trechos com mais de um combustível no tanque'}</p></div>`).join('')}
+  <p class="mut">O consumo considera o combustível que estava no tanque em cada trecho.</p></section>`;
 }
 function grafico(v) {
   const s = $('#graf'), n = periodo === 'tudo' ? 4 : 7, m = new Map();
@@ -279,7 +295,7 @@ async function salvarForm() {
   }
   if (r.tipo === 'gasto') r.grupo = TIPOS.find(t => t[0] === r.cat)?.[1] || r.grupo || 'Manutenção e reparos';
   if (!meu) r.km = '';
-  const reg = { ...r }; for (const k of ['pend', 'erro', 'kml', 'trecho', 'ltrecho', 'status']) delete reg[k];
+  const reg = { ...r }; for (const k of ['pend', 'erro', 'kml', 'trecho', 'ltrecho', 'queimou', 'status']) delete reg[k];
   const lem = F.novo && meu && r.tipo === 'gasto' && F.reiniciar && lembreteDe(v, r.cat);
   E.fila = E.fila.filter(o => !(o.op === 'salvar' && o.reg.id === reg.id && !o.voando));
   E.fila.push({ opId: novoId(), op: 'salvar', reg });
