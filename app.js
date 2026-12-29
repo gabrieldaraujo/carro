@@ -23,10 +23,14 @@ const GRUPOS = [['Combustível', 'var(--bar)'], ['Manutenção e reparos', 'var(
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const MESLONGO = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 
-/* A aba "Outros carros" não tem coluna de odômetro: ele vai no começo da observação, "Odômetro: 221.900 km · resto". */
-const KMOBS = /^Odômetro: ([\d.]+) km(?: · |$)/;
-function separarKm(r) { const m = r.carro !== 'meu' && KMOBS.exec(r.obs || ''); return m ? { ...r, km: +m[1].replace(/\./g, ''), obs: r.obs.slice(m[0].length) } : r; }
-const juntarKm = r => r.carro === 'meu' || !r.km ? r : { ...r, km: '', obs: `Odômetro: ${nf(r.km)} km${r.obs ? ' · ' + r.obs : ''}` };
+/* A aba "Outros carros" não tem colunas de odômetro e tanque: vão no começo da observação, "Odômetro: 221.900 km · Tanque cheio · resto". */
+const KMOBS = /^(?:Odômetro: ([\d.]+) km(?: · |$))?(Tanque cheio(?: · |$))?/;
+function separarKm(r) {
+  if (r.carro === 'meu') return r;
+  const m = KMOBS.exec(r.obs || '');
+  return { ...r, km: m[1] ? +m[1].replace(/\./g, '') : r.km || '', cheio: !!m[2], obs: (r.obs || '').slice(m[0].length) };
+}
+const juntarKm = r => r.carro === 'meu' ? r : { ...r, km: '', obs: [r.km ? `Odômetro: ${nf(r.km)} km` : '', r.carro === 'parente' && r.tipo === 'abast' && r.cheio ? 'Tanque cheio' : '', r.obs].filter(Boolean).join(' · ') };
 
 /** O que a planilha tem, mais o que ainda está na fila. */
 function visao() {
@@ -39,15 +43,17 @@ function visao() {
     else if (o.op === 'apagarLembrete') lem.delete(o.nome);
   }
   const L = [...regs.values()].sort((a, b) => a.data < b.data ? 1 : a.data > b.data ? -1 : (b.km || 0) - (a.km || 0));
-  let ant = null, litros = 0, tanque = new Set();
-  for (const r of [...L].reverse()) {
-    if (r.tipo !== 'abast' || r.carro !== 'meu') continue;
-    delete r.kml; delete r.trecho; delete r.queimou; litros += r.litros;
-    if (!r.cheio) { tanque.add(r.comb); continue; }
-    if (ant !== null && r.km > ant) { r.trecho = r.km - ant; r.ltrecho = litros; r.kml = r.trecho / litros;
-      // O trecho foi rodado com o que estava no tanque, não com o que entrou agora.
-      r.queimou = tanque.size === 1 ? [...tanque][0] : 'Mistura'; }
-    ant = r.km; litros = 0; tanque = new Set([r.comb]);
+  for (const k of ['meu', 'parente']) {
+    let ant = null, litros = 0, tanque = new Set();
+    for (const r of [...L].reverse()) {
+      if (r.tipo !== 'abast' || r.carro !== k) continue;
+      delete r.kml; delete r.trecho; delete r.queimou; litros += +r.litros || 0;
+      if (!r.cheio || !r.km) { tanque.add(r.comb); continue; }
+      if (ant !== null && r.km > ant && litros) { r.trecho = r.km - ant; r.ltrecho = litros; r.kml = r.trecho / litros;
+        // O trecho foi rodado com o que estava no tanque, não com o que entrou agora.
+        r.queimou = tanque.size === 1 ? [...tanque][0] : 'Mistura'; }
+      ant = r.km; litros = 0; tanque = new Set([r.comb]);
+    }
   }
   return { regs: L, deste: L.filter(r => r.carro === carro), meus: L.filter(r => r.carro === 'meu'), lembretes: [...lem.values()], duvidas: duv, km: Math.max(0, ...L.filter(r => r.carro === 'meu').map(r => +r.km || 0)) };
 }
@@ -138,13 +144,13 @@ function botaoSinc() {
 function inicio(v) {
   const h = new Date(), mk = (d) => `${d.getFullYear()}-${p2(d.getMonth() + 1)}`;
   const ms = [5, 4, 3, 2, 1, 0].map(i => new Date(h.getFullYear(), h.getMonth() - i, 1)).map(d => ({ n: MESES[d.getMonth()], v: soma(v.deste.filter(r => custo(r) && r.data.startsWith(mk(d)))) }));
-  const mx = Math.max(1, ...ms.map(m => m.v)), ab = v.deste.filter(r => r.kml).slice(0, 5), meu = carro === 'meu';
+  const mx = Math.max(1, ...ms.map(m => m.v)), ab = v.deste.filter(r => r.kml).slice(0, 5), meu = carro === 'meu', odo = meu ? v.km : Math.max(0, ...v.deste.map(r => +r.km || 0));
   const prox = !meu ? [] : v.lembretes.map(l => ({ l, s: situ(l, v.km) })).filter(x => x.s.nome !== 'Em dia');
   const nd = Object.keys(v.duvidas).length;
   return `<header class="topo home"><h1 class="so-leitor">Meu carro</h1>${seletor()}<div>${botaoOlho()}<button class="icone" data-a="ajustes" aria-label="Ajustes">${ic('ajuste')}</button></div></header>
   <div><div class="topo estado"><p class="mut">Gasto em ${MESLONGO[h.getMonth()]}</p>${botaoSinc()}</div><div class="total">${rs(ms[5].v)}</div></div>
   <div class="barras" role="img" aria-label="${ms.map(m => m.n + ' ' + rs(m.v)).join(', ')}">${ms.map((m, i) => `<div class="${i === 5 ? 'on' : ''}"><i style="height:${m.v / mx * 100}%"></i>${m.n}</div>`).join('')}</div>
-  ${!meu ? '' : `<div class="tres"><div><b>${ab.length ? nf(soma(ab, r => r.trecho) / soma(ab, r => r.ltrecho), 1) + ' km/l' : '–'}</b>média recente</div><div><b>${v.km ? nf(v.km) : '–'}</b>km no odômetro</div><div><b>${ab.length ? nf(ab[0].kml, 1) + ' km/l' : '–'}</b>último trecho</div></div>`}
+  ${!meu && !ab.length ? '' : `<div class="tres"><div><b>${ab.length ? nf(soma(ab, r => r.trecho) / soma(ab, r => r.ltrecho), 1) + ' km/l' : '–'}</b>média recente</div><div><b>${odo ? nf(odo) : '–'}</b>km no odômetro</div><div><b>${ab.length ? nf(ab[0].kml, 1) + ' km/l' : '–'}</b>último trecho</div></div>`}
   ${nd ? `<button class="faixa" data-a="duvidas"><span><b>${nd} gasto${nd > 1 ? 's' : ''} para conferir</b>Pode já estar no Controle Financeiro</span>${'›'}</button>` : ''}
   ${prox.map(x => `<button class="faixa" data-a="ir" data-t="lembretes"><span><b>${esc(x.l.nome)}</b>${x.s.texto}</span>›</button>`).join('')}
   <div class="atalhos">${[['abast', 'Abastecer', 'posto'], ['Pedágio', 'Pedágio', 'via'], ['Estacionamento', 'Vaga', 'vaga'], ['Lavagem', 'Lavagem', 'gota']].map(([c, n, i]) => `<button data-a="novo" data-c="${c}">${ic(i)}${n}</button>`).join('')}</div>
@@ -178,15 +184,16 @@ function relatorios(v) {
   const partes = GRUPOS.map(([n, c]) => [n, c, soma(g.filter(r => grupoDe(r) === n))]).concat(com ? [['Compra do carro', '#2a9d94', compra]] : []);
   const kms = l.map(r => +r.km).filter(Boolean), antes = v.deste.find(r => r.km && l.length && r.data < l[l.length - 1].data);
   const km = kms.length ? Math.max(...kms) - (antes ? +antes.km : Math.min(...kms)) : 0;
-  const ab = l.filter(r => r.kml), fu = l.filter(r => r.tipo === 'abast'), meu = carro === 'meu';
+  const ab = l.filter(r => r.kml), fu = l.filter(r => r.tipo === 'abast'), meu = carro === 'meu', cons = meu || ab.length;
+  const kml = ab.length ? soma(ab, r => r.trecho) / soma(ab, r => r.ltrecho) : 0;
   return `${topo('Relatórios', true)}${seletor()}<label class="campo"><span>Período</span><select id="periodo">${[['12', 'Últimos 12 meses'], ...anos.map(a => [a, a]), ['tudo', 'Desde o início']].map(([k, n]) => `<option value="${k}" ${k === periodo ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
   <div><p class="mut">Gasto no período</p><div class="total">${rs(t)}</div></div>
   ${compra ? `<label class="liga"><span>Incluir a compra do carro<span>${rs(compra)} no total e no custo por km</span></span><input type="checkbox" id="com-compra" ${E.comCompra ? 'checked' : ''}></label>` : ''}
-  ${!meu ? '' : `<div class="tres"><div><b>${nf(km)} km</b>rodados</div><div><b>${km ? rs(t / km) : '–'}</b>por km</div><div><b>${ab.length ? nf(soma(ab, r => r.trecho) / soma(ab, r => r.ltrecho), 1) + ' km/l' : '–'}</b>consumo</div></div>`}
+  ${!cons ? '' : !meu ? `<div class="tres"><div><b>${nf(soma(ab, r => r.trecho))} km</b>medidos</div><div><b>${rs(soma(fu) / soma(fu, r => r.litros) / kml)}</b>combustível/km</div><div><b>${nf(kml, 1)} km/l</b>consumo</div></div>` : `<div class="tres"><div><b>${nf(km)} km</b>rodados</div><div><b>${km ? rs(t / km) : '–'}</b>por km</div><div><b>${kml ? nf(kml, 1) + ' km/l' : '–'}</b>consumo</div></div>`}
   <section><h2>Para onde foi</h2>${partes.map(([n, c, x]) => `<div class="grupo"><span>${n}</span><b>${rs(x)}</b><i style="--w:${t ? x / t * 100 : 0}%;--c:${c}"></i></div>`).join('')}</section>
-  ${!meu ? '' : `<section><h2>Consumo médio por ${periodo === 'tudo' ? 'ano' : 'mês'} (km/l)</h2><svg class="graf" id="graf" role="img" aria-label="Consumo em km por litro ao longo do período"></svg></section>`}
+  ${!cons ? '' : `<section><h2>Consumo médio por ${periodo === 'tudo' ? 'ano' : 'mês'} (km/l)</h2><svg class="graf" id="graf" role="img" aria-label="Consumo em km por litro ao longo do período"></svg></section>`}
   <section><h2>Combustível</h2><div class="tres"><div><b>${nf(soma(fu, r => r.litros))} L</b>abastecidos</div><div><b>${fu.length ? rs(soma(fu) / soma(fu, r => r.litros)) : '–'}</b>média por litro</div><div><b>${fu.length}</b>abastecimentos</div></div></section>
-  ${meu ? porCombustivel(fu, ab) : ''}`;
+  ${cons ? porCombustivel(fu, ab) : ''}`;
 }
 const CORCOMB = { 'Gas. Comum': 'var(--bar)', 'Gas. Aditivada': '#8c6fd1', Etanol: '#2a9d94' };
 function porCombustivel(fu, ab) {
@@ -266,7 +273,7 @@ function form(v) {
   <div class="dois"><label class="campo"><span>Preço por litro (R$)</span><input id="f-preco" inputmode="decimal" autocomplete="off" value="${campoNum(r.preco, 3)}"></label><label class="campo"><span>Litros</span><input id="f-litros" inputmode="decimal" autocomplete="off" value="${campoNum(r.litros, 3)}"></label></div>
   <p class="mut">Preencha dois dos três valores; o outro é calculado.</p>
   <div class="campo"><span>Combustível</span>${chips('comb', cb.map(c => [c, c]), r.comb)}</div>
-  ${r.carro === 'meu' ? `<label class="liga"><span>Tanque cheio<span>Necessário para calcular o km/l</span></span><input type="checkbox" id="f-cheio" ${r.cheio ? 'checked' : ''}></label>` : ''}`
+  ${r.carro !== 'alugado' ? `<label class="liga"><span>Tanque cheio<span>${r.carro === 'meu' ? 'Necessário para calcular o km/l' : 'Com o odômetro, calcula o km/l'}</span></span><input type="checkbox" id="f-cheio" ${r.cheio ? 'checked' : ''}></label>` : ''}`
   : `<label class="campo grande"><span>Valor (R$)</span><input id="f-valor" inputmode="decimal" autocomplete="off" value="${campoNum(r.valor, 2)}"></label>`}
   <label class="campo"><span>${ab ? 'Posto' : 'Local (opcional)'}</span><input id="f-local" list="locais" maxlength="80" value="${esc(r.local)}"><datalist id="locais">${locais.map(x => `<option value="${esc(x)}">`).join('')}</datalist></label>
   <div class="campo"><span>Pagamento</span>${chips('pag', PAG.map(p => [p, p]), r.pag)}</div>
