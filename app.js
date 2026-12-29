@@ -23,14 +23,14 @@ const GRUPOS = [['Combustível', 'var(--bar)'], ['Manutenção e reparos', 'var(
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const MESLONGO = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 
-/* A aba "Outros carros" não tem colunas de odômetro e tanque: vão no começo da observação, "Odômetro: 221.900 km · Tanque cheio · resto". */
-const KMOBS = /^(?:Odômetro: ([\d.]+) km(?: · |$))?(Tanque cheio(?: · |$))?/;
+/* A aba "Outros carros" não tem colunas de odômetro e tanque: vão no começo da observação, "Odômetro: 221.900 km · Tanque cheio · Abasteceu fora do app · resto". */
+const KMOBS = /^(?:Odômetro: ([\d.]+) km(?: · |$))?(Tanque cheio(?: · |$))?(Abasteceu fora do app(?: · |$))?/;
 function separarKm(r) {
   if (r.carro === 'meu') return r;
   const m = KMOBS.exec(r.obs || '');
-  return { ...r, km: m[1] ? +m[1].replace(/\./g, '') : r.km || '', cheio: !!m[2], obs: (r.obs || '').slice(m[0].length) };
+  return { ...r, km: m[1] ? +m[1].replace(/\./g, '') : r.km || '', cheio: !!m[2], fora: !!m[3], obs: (r.obs || '').slice(m[0].length) };
 }
-const juntarKm = r => r.carro === 'meu' ? r : { ...r, km: '', obs: [r.km ? `Odômetro: ${nf(r.km)} km` : '', r.carro === 'parente' && r.tipo === 'abast' && r.cheio ? 'Tanque cheio' : '', r.obs].filter(Boolean).join(' · ') };
+const juntarKm = r => r.carro === 'meu' ? r : { ...r, km: '', obs: [r.km ? `Odômetro: ${nf(r.km)} km` : '', r.carro === 'parente' && r.tipo === 'abast' && r.cheio ? 'Tanque cheio' : '', r.carro === 'parente' && r.tipo === 'abast' && r.fora ? 'Abasteceu fora do app' : '', r.obs].filter(Boolean).join(' · ') };
 
 /** O que a planilha tem, mais o que ainda está na fila. */
 function visao() {
@@ -44,15 +44,15 @@ function visao() {
   }
   const L = [...regs.values()].sort((a, b) => a.data < b.data ? 1 : a.data > b.data ? -1 : (b.km || 0) - (a.km || 0));
   for (const k of ['meu', 'parente']) {
-    let ant = null, litros = 0, tanque = new Set();
+    let ant = null, litros = 0, tanque = new Set(), falta = false; // falta: há litros que não foram lançados neste trecho
     for (const r of [...L].reverse()) {
       if (r.tipo !== 'abast' || r.carro !== k) continue;
-      delete r.kml; delete r.trecho; delete r.queimou; litros += +r.litros || 0;
+      delete r.kml; delete r.trecho; delete r.queimou; litros += +r.litros || 0; if (k === 'parente' && r.fora) falta = true;
       if (!r.cheio || !r.km) { tanque.add(r.comb); continue; }
-      if (ant !== null && r.km > ant && litros) { r.trecho = r.km - ant; r.ltrecho = litros; r.kml = r.trecho / litros;
+      if (ant !== null && r.km > ant && litros && !falta) { r.trecho = r.km - ant; r.ltrecho = litros; r.kml = r.trecho / litros;
         // O trecho foi rodado com o que estava no tanque, não com o que entrou agora.
         r.queimou = tanque.size === 1 ? [...tanque][0] : 'Mistura'; }
-      ant = r.km; litros = 0; tanque = new Set([r.comb]);
+      ant = r.km; litros = 0; falta = false; tanque = new Set([r.comb]);
     }
   }
   return { regs: L, deste: L.filter(r => r.carro === carro), meus: L.filter(r => r.carro === 'meu'), lembretes: [...lem.values()], duvidas: duv, km: Math.max(0, ...L.filter(r => r.carro === 'meu').map(r => +r.km || 0)) };
@@ -133,7 +133,7 @@ const topo = (t, olho) => `<header class="topo"><h1>${t}</h1>${olho ? botaoOlho(
 const topoSub = t => `<header class="topo"><div><button class="icone" data-a="voltar" aria-label="Voltar" style="margin-left:-12px">${ic('volta')}</button><h1 style="font-size:21px">${t}</h1></div></header>`;
 function linha(r) {
   const st = r.erro ? 'não enviado: ' + r.erro : r.pend ? 'aguardando envio' : r.status === 'Decidir' ? 'conferir no financeiro' : '';
-  const sub = [dia(r.data), r.tipo === 'abast' ? nf(r.litros, 1) + ' L' : '', r.carro !== 'meu' && r.km ? nf(r.km) + ' km' : '', docsDe(r.id).length ? 'com nota' : '', r.kml ? nf(r.kml, 1) + ' km/l' : '', r.carro !== carro ? nomeCarro(r.carro) : '', st].filter(Boolean).join(' · ');
+  const sub = [dia(r.data), r.tipo === 'abast' ? nf(r.litros, 1) + ' L' : '', r.carro !== 'meu' && r.km ? nf(r.km) + ' km' : '', docsDe(r.id).length ? 'com nota' : '', r.kml ? nf(r.kml, 1) + ' km/l' : '', r.carro === 'parente' && r.fora ? 'abasteceu fora do app' : '', r.carro !== carro ? nomeCarro(r.carro) : '', st].filter(Boolean).join(' · ');
   return `<button class="lin" data-a="abrir" data-id="${esc(r.id)}"><span class="bola">${ic(icDe(r))}</span><span class="meio">${esc(nomeDe(r))}<span>${esc(sub)}</span></span><span class="val">${rs(r.valor)}</span></button>`;
 }
 function botaoSinc() {
@@ -273,7 +273,8 @@ function form(v) {
   <div class="dois"><label class="campo"><span>Preço por litro (R$)</span><input id="f-preco" inputmode="decimal" autocomplete="off" value="${campoNum(r.preco, 3)}"></label><label class="campo"><span>Litros</span><input id="f-litros" inputmode="decimal" autocomplete="off" value="${campoNum(r.litros, 3)}"></label></div>
   <p class="mut">Preencha dois dos três valores; o outro é calculado.</p>
   <div class="campo"><span>Combustível</span>${chips('comb', cb.map(c => [c, c]), r.comb)}</div>
-  ${r.carro !== 'alugado' ? `<label class="liga"><span>Tanque cheio<span>${r.carro === 'meu' ? 'Necessário para calcular o km/l' : 'Com o odômetro, calcula o km/l'}</span></span><input type="checkbox" id="f-cheio" ${r.cheio ? 'checked' : ''}></label>` : ''}`
+  ${r.carro !== 'alugado' ? `<label class="liga"><span>Tanque cheio<span>${r.carro === 'meu' ? 'Necessário para calcular o km/l' : 'Com o odômetro, calcula o km/l'}</span></span><input type="checkbox" id="f-cheio" ${r.cheio ? 'checked' : ''}></label>` : ''}
+  ${r.carro === 'parente' ? `<label class="liga"><span>Houve abastecimento fora do app?<span>Desde o último lançado. Se sim, o km/l deste trecho não é calculado</span></span><input type="checkbox" id="f-fora" ${r.fora ? 'checked' : ''}></label>` : ''}`
   : `<label class="campo grande"><span>Valor (R$)</span><input id="f-valor" inputmode="decimal" autocomplete="off" value="${campoNum(r.valor, 2)}"></label>`}
   <label class="campo"><span>${ab ? 'Posto' : 'Local (opcional)'}</span><input id="f-local" list="locais" maxlength="80" value="${esc(r.local)}"><datalist id="locais">${locais.map(x => `<option value="${esc(x)}">`).join('')}</datalist></label>
   <div class="campo"><span>Pagamento</span>${chips('pag', PAG.map(p => [p, p]), r.pag)}</div>
@@ -292,7 +293,7 @@ function colher() {
   const r = F.reg, t = id => $('#f-' + id);
   if (t('km')) r.km = ler(t('km').value, true) || '';
   r.valor = ler(t('valor').value, true);
-  if (r.tipo === 'abast') { r.preco = ler(t('preco').value); r.litros = ler(t('litros').value); if (t('cheio')) r.cheio = t('cheio').checked; }
+  if (r.tipo === 'abast') { r.preco = ler(t('preco').value); r.litros = ler(t('litros').value); if (t('cheio')) r.cheio = t('cheio').checked; if (t('fora')) r.fora = t('fora').checked; }
   r.local = t('local').value.trim(); r.obs = t('obs').value.trim(); r.data = t('data').value.slice(0, 16);
   if (t('fin')) r.fin = t('fin').checked ? 'sim' : 'nao';
   if (t('rein')) F.reiniciar = t('rein').checked;
