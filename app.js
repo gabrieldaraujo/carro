@@ -3,7 +3,7 @@
 /* ---------- dados ---------- */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const VAZIO = { base: { regs: [], lembretes: [], duvidas: {}, docs: [] }, fila: [], conf: { url: '', chave: '' }, ultima: '', aviso: '', ocultar: false, comCompra: false };
+const VAZIO = { base: { regs: [], lembretes: [], duvidas: {}, docs: [] }, fila: [], conf: { url: '', chave: '' }, ultima: '', aviso: '', ocultar: false, comCompra: false, carros: {} };
 let E;
 try { E = { ...structuredClone(VAZIO), ...JSON.parse(localStorage.getItem('carro') || '{}') }; } catch { E = structuredClone(VAZIO); }
 const gravar = () => {
@@ -44,9 +44,9 @@ function visao() {
       r.queimou = tanque.size === 1 ? [...tanque][0] : 'Mistura'; }
     ant = r.km; litros = 0; tanque = new Set([r.comb]);
   }
-  return { regs: L, meus: L.filter(r => r.carro === 'meu'), lembretes: [...lem.values()], duvidas: duv, km: Math.max(0, ...L.filter(r => r.carro === 'meu').map(r => +r.km || 0)) };
+  return { regs: L, deste: L.filter(r => r.carro === carro), meus: L.filter(r => r.carro === 'meu'), lembretes: [...lem.values()], duvidas: duv, km: Math.max(0, ...L.filter(r => r.carro === 'meu').map(r => +r.km || 0)) };
 }
-const custo = r => r.carro === 'meu' && r.grupo !== 'Compra do carro';
+const custo = r => r.carro === carro && r.grupo !== 'Compra do carro';
 const soma = (l, f = r => r.valor) => l.reduce((t, r) => t + (+f(r) || 0), 0);
 const grupoDe = r => r.tipo === 'abast' ? 'Combustível' : r.grupo;
 
@@ -68,7 +68,7 @@ const campoNum = (n, c) => n === '' || n == null || isNaN(n) ? '' : Number(n).to
 
 const I = {
   posto: '<path d="M4 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M3 21h12M7 7h4v4H7zM14 12h2a2 2 0 0 1 2 2v3a1.500 1.500 0 0 0 3 0V9l-3-3"/>', vaga: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M10 17V8h3a2.500 2.500 0 0 1 0 5h-3"/>',
-  gira: '<path d="M20 11a8 8 0 0 0-14.500-3.500L4 9M4 4v5h5M4 13a8 8 0 0 0 14.500 3.500L20 15M20 20v-5h-5"/>', gota: '<path d="M12 3c4 5 6 7.500 6 11a6 6 0 0 1-12 0c0-3.500 2-6 6-11z"/>', via: '<path d="M8 4 4 20M16 4l4 16M12 5v3M12 11v3M12 17v3"/>', nuvem: '<path d="M7 18a4 4 0 0 1-.500-8 6 6 0 0 1 11.500 1.500A3.300 3.300 0 0 1 17.500 18zM12 11v4"/>',
+  carro: '<path d="M5 16.500H3.500V12c0-4 1-5.500 4.500-5.500h4.500c2 0 3 .7 4 2L18.500 11l1.500.500c1 .3 1.500 1 1.500 2v3H19M9 16.500h6"/><circle cx="7" cy="16.500" r="2"/><circle cx="17" cy="16.500" r="2"/>', gira: '<path d="M20 11a8 8 0 0 0-14.500-3.500L4 9M4 4v5h5M4 13a8 8 0 0 0 14.500 3.500L20 15M20 20v-5h-5"/>', gota: '<path d="M12 3c4 5 6 7.500 6 11a6 6 0 0 1-12 0c0-3.500 2-6 6-11z"/>', via: '<path d="M8 4 4 20M16 4l4 16M12 5v3M12 11v3M12 17v3"/>', nuvem: '<path d="M7 18a4 4 0 0 1-.500-8 6 6 0 0 1 11.500 1.500A3.300 3.300 0 0 1 17.500 18zM12 11v4"/>',
   casa: '<path d="M4 11l8-7 8 7v9H4z"/>', lista: '<path d="M5 6h14M5 12h14M5 18h9"/>', graf: '<path d="M5 20v-7M12 20V5M19 20v-10"/>', sino: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>', mais: '<path d="M12 5v14M5 12h14"/>',
   chave: '<path d="M14.500 6a4 4 0 0 0-5 5L4 16.500V20h3.500L13 14.500a4 4 0 0 0 5-5L15.500 12 12 8.500z"/>', doc: '<path d="M6 3h8l4 4v14H6zM9 12h6M9 16h6"/>', volta: '<path d="M15 5l-7 7 7 7"/>', ajuste: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>', olho: '<path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="3"/>', olhoFora: '<path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12zM4 20L20 4"/>', clipe: '<path d="M19 11l-8 8a4.500 4.500 0 0 1-6.400-6.400l8.500-8.500a3 3 0 0 1 4.300 4.300l-8.400 8.400a1.500 1.500 0 0 1-2.200-2.200L14 7.500"/>', ok: '<path d="M5 12.500l4.500 4.500L19 7.500"/>'
 };
@@ -81,19 +81,37 @@ const linhaDoc = d => { const r = d.reg && E.base.regs.find(x => x.id === d.reg)
 
 /* ---------- telas ---------- */
 let tela = 'inicio', arg = {}, filtro = 'tudo', busca = '', limite = 60, periodo = '12';
-let ultimaTela = '';
+let ultimaTela = '', carro = 'meu'; // o app sempre abre no meu carro
+const nomeCarro = k => E.carros[k]?.modelo || CARROS[k];
+const bolaCarro = k => { const m = MARCAS[E.carros[k]?.marca]; return `<span class="bola">${m ? `<svg class="marca" viewBox="0 0 24 24" aria-hidden="true"><path d="${m[1]}"/></svg>` : ic('carro')}</span>`; };
+const placaCarro = k => E.carros[k]?.placa || (k === 'meu' && !E.carros.meu?.modelo ? 'Toque para escolher' : '');
+const seletor = () => `<button class="qual" data-a="escolherCarro" aria-label="Trocar de carro. Atual: ${esc(nomeCarro(carro))}">${bolaCarro(carro)}<span class="meio">${esc(nomeCarro(carro))}<span>${esc(placaCarro(carro))}</span></span><span aria-hidden="true">▾</span></button>`;
+function escolherCarro() {
+  const d = $('#dialogo');
+  d.innerHTML = `<div><h2>Qual carro?</h2>${['meu', 'parente', 'alugado'].map(k => `<button class="lin" value="${k}" ${k === carro ? 'aria-current="true"' : ''}>${bolaCarro(k)}<span class="meio">${esc(nomeCarro(k))}<span>${esc([E.carros[k]?.placa, E.carros[k]?.modelo && k === 'parente' ? 'carro de parente' : '', k === 'meu' ? 'padrão' : ''].filter(Boolean).join(' · '))}</span></span>${k === carro ? ic('ok') : ''}</button>`).join('')}<button class="sec" value="editar">Editar modelo, placa e marca</button></div>`;
+  d.returnValue = ''; d.onclick = e => { const b = e.target.closest('button'); if (b) d.close(b.value); else if (e.target === d) d.close(''); };
+  d.onclose = () => { const x = d.returnValue; if (x === 'editar') ir('carros', {}, true); else if (CARROS[x]) { carro = x; limite = 60; desenhar(); scrollTo(0, 0); } };
+  d.showModal();
+}
+function carros() {
+  return `${topoSub('Carros')}<form id="fk" novalidate>${[['meu', 'Meu carro'], ['parente', 'Carro de parente']].map(([k, t]) => { const c = E.carros[k] || {}; return `<h2>${t}</h2>
+  <label class="campo"><span>Modelo</span><input id="k-${k}-modelo" maxlength="30" autocomplete="off" value="${esc(c.modelo)}"></label>
+  <div class="dois"><label class="campo"><span>Placa</span><input id="k-${k}-placa" maxlength="8" autocomplete="off" autocapitalize="characters" value="${esc(c.placa)}"></label>
+  <label class="campo"><span>Marca</span><select id="k-${k}-marca"><option value="">Outra</option>${Object.entries(MARCAS).map(([m, [n]]) => `<option value="${m}" ${c.marca === m ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div>`; }).join('')}
+  <button class="pri">Salvar</button><p class="mut">Modelo, placa e marca ficam só neste celular.</p></form>`;
+}
 function ir(t, a = {}, sub = false) {
   if (sub) history.pushState({ t }, '');
   tela = t; arg = a; desenhar(); scrollTo(0, 0);
 }
 // Ao puxar para atualizar, o app reabre na mesma tela.
 const ABAS = ['inicio', 'historico', 'relatorios', 'lembretes'];
-function lembrarTela() { if (ABAS.includes(tela)) try { sessionStorage.setItem('tela', JSON.stringify([tela, filtro, periodo])); } catch { /* sem armazenamento de sessão */ } }
-function retomarTela() { try { const [t, f, p] = JSON.parse(sessionStorage.getItem('tela')); if (ABAS.includes(t)) { tela = t; filtro = f; periodo = p; } } catch { /* primeira abertura */ } }
+function lembrarTela() { if (ABAS.includes(tela)) try { sessionStorage.setItem('tela', JSON.stringify([tela, filtro, periodo, carro])); } catch { /* sem armazenamento de sessão */ } }
+function retomarTela() { try { const [t, f, p, c] = JSON.parse(sessionStorage.getItem('tela')); if (ABAS.includes(t)) { tela = t; filtro = f === 'outros' ? 'tudo' : f; periodo = p; if (CARROS[c]) carro = c; } } catch { /* primeira abertura */ } }
 function desenhar() {
   lembrarTela();
   const v = visao();
-  $('#tela').innerHTML = ({ inicio, historico, relatorios, lembretes, form, formLembrete, ajustes, duvidas })[tela](v);
+  $('#tela').innerHTML = ({ inicio, historico, relatorios, lembretes, form, formLembrete, ajustes, duvidas, carros })[tela](v);
   $('#nav').innerHTML = [['inicio', 'Início', 'casa'], ['historico', 'Histórico', 'lista'], ['relatorios', 'Relatórios', 'graf'], ['lembretes', 'Lembretes', 'sino']]
     .map(([t, n, i]) => `<button data-a="ir" data-t="${t}" class="${tela === t ? 'on' : ''}" ${tela === t ? 'aria-current="page"' : ''}>${ic(i)}<span>${n}</span></button>`).join('');
   if (tela === 'relatorios') grafico(v);
@@ -104,7 +122,7 @@ const topo = (t, olho) => `<header class="topo"><h1>${t}</h1>${olho ? botaoOlho(
 const topoSub = t => `<header class="topo"><div><button class="icone" data-a="voltar" aria-label="Voltar" style="margin-left:-12px">${ic('volta')}</button><h1 style="font-size:21px">${t}</h1></div></header>`;
 function linha(r) {
   const st = r.erro ? 'não enviado: ' + r.erro : r.pend ? 'aguardando envio' : r.status === 'Decidir' ? 'conferir no financeiro' : '';
-  const sub = [dia(r.data), r.tipo === 'abast' ? nf(r.litros, 1) + ' L' : '', docsDe(r.id).length ? 'com nota' : '', r.kml ? nf(r.kml, 1) + ' km/l' : '', r.carro !== 'meu' ? (r.carro === 'parente' ? 'carro de parente' : 'carro alugado') : '', st].filter(Boolean).join(' · ');
+  const sub = [dia(r.data), r.tipo === 'abast' ? nf(r.litros, 1) + ' L' : '', docsDe(r.id).length ? 'com nota' : '', r.kml ? nf(r.kml, 1) + ' km/l' : '', r.carro !== carro ? nomeCarro(r.carro) : '', st].filter(Boolean).join(' · ');
   return `<button class="lin" data-a="abrir" data-id="${esc(r.id)}"><span class="bola">${ic(icDe(r))}</span><span class="meio">${esc(nomeDe(r))}<span>${esc(sub)}</span></span><span class="val">${rs(r.valor)}</span></button>`;
 }
 function botaoSinc() {
@@ -114,28 +132,28 @@ function botaoSinc() {
 }
 function inicio(v) {
   const h = new Date(), mk = (d) => `${d.getFullYear()}-${p2(d.getMonth() + 1)}`;
-  const ms = [5, 4, 3, 2, 1, 0].map(i => new Date(h.getFullYear(), h.getMonth() - i, 1)).map(d => ({ n: MESES[d.getMonth()], v: soma(v.meus.filter(r => custo(r) && r.data.startsWith(mk(d)))) }));
-  const mx = Math.max(1, ...ms.map(m => m.v)), ab = v.meus.filter(r => r.kml).slice(0, 5);
-  const prox = v.lembretes.map(l => ({ l, s: situ(l, v.km) })).filter(x => x.s.nome !== 'Em dia');
+  const ms = [5, 4, 3, 2, 1, 0].map(i => new Date(h.getFullYear(), h.getMonth() - i, 1)).map(d => ({ n: MESES[d.getMonth()], v: soma(v.deste.filter(r => custo(r) && r.data.startsWith(mk(d)))) }));
+  const mx = Math.max(1, ...ms.map(m => m.v)), ab = v.deste.filter(r => r.kml).slice(0, 5), meu = carro === 'meu';
+  const prox = !meu ? [] : v.lembretes.map(l => ({ l, s: situ(l, v.km) })).filter(x => x.s.nome !== 'Em dia');
   const nd = Object.keys(v.duvidas).length;
-  return `<header class="topo home"><h1>Meu carro</h1><div>${botaoSinc()}${botaoOlho()}<button class="icone" data-a="ajustes" aria-label="Ajustes">${ic('ajuste')}</button></div></header>
-  <div><p class="mut">Gasto em ${MESLONGO[h.getMonth()]}</p><div class="total">${rs(ms[5].v)}</div></div>
+  return `<header class="topo home"><h1 class="so-leitor">Meu carro</h1>${seletor()}<div>${botaoOlho()}<button class="icone" data-a="ajustes" aria-label="Ajustes">${ic('ajuste')}</button></div></header>
+  <div><div class="topo estado"><p class="mut">Gasto em ${MESLONGO[h.getMonth()]}</p>${botaoSinc()}</div><div class="total">${rs(ms[5].v)}</div></div>
   <div class="barras" role="img" aria-label="${ms.map(m => m.n + ' ' + rs(m.v)).join(', ')}">${ms.map((m, i) => `<div class="${i === 5 ? 'on' : ''}"><i style="height:${m.v / mx * 100}%"></i>${m.n}</div>`).join('')}</div>
-  <div class="tres"><div><b>${ab.length ? nf(soma(ab, r => r.trecho) / soma(ab, r => r.ltrecho), 1) + ' km/l' : '–'}</b>média recente</div><div><b>${v.km ? nf(v.km) : '–'}</b>km no odômetro</div><div><b>${ab.length ? nf(ab[0].kml, 1) + ' km/l' : '–'}</b>último trecho</div></div>
+  ${!meu ? '' : `<div class="tres"><div><b>${ab.length ? nf(soma(ab, r => r.trecho) / soma(ab, r => r.ltrecho), 1) + ' km/l' : '–'}</b>média recente</div><div><b>${v.km ? nf(v.km) : '–'}</b>km no odômetro</div><div><b>${ab.length ? nf(ab[0].kml, 1) + ' km/l' : '–'}</b>último trecho</div></div>`}
   ${nd ? `<button class="faixa" data-a="duvidas"><span><b>${nd} gasto${nd > 1 ? 's' : ''} para conferir</b>Pode já estar no Controle Financeiro</span>${'›'}</button>` : ''}
   ${prox.map(x => `<button class="faixa" data-a="ir" data-t="lembretes"><span><b>${esc(x.l.nome)}</b>${x.s.texto}</span>›</button>`).join('')}
   <div class="atalhos">${[['abast', 'Abastecer', 'posto'], ['Pedágio', 'Pedágio', 'via'], ['Estacionamento', 'Vaga', 'vaga'], ['Lavagem', 'Lavagem', 'gota']].map(([c, n, i]) => `<button data-a="novo" data-c="${c}">${ic(i)}${n}</button>`).join('')}</div>
-  <section><h2>Últimos lançamentos</h2>${v.regs.slice(0, 4).map(linha).join('') || '<p class="mut">Nenhum lançamento ainda. Conecte a planilha para trazer o histórico.</p>'}</section>
+  <section><h2>Últimos lançamentos</h2>${v.deste.slice(0, 4).map(linha).join('') || `<p class="mut">Nenhum lançamento ainda.${E.conf.url ? '' : ' Conecte a planilha para trazer o histórico.'}</p>`}</section>
   <button class="pri" data-a="novo" data-c="">${ic('mais')}Outro gasto</button>`;
 }
 function historico(v) {
-  return `${topo('Histórico', true)}<label class="campo"><span>Buscar</span><input id="busca" type="search" value="${esc(busca)}" placeholder="Posto, tipo, observação"></label>
-  <div class="chips">${[['tudo', 'Tudo'], ['abast', 'Abastecimentos'], ['gasto', 'Gastos'], ['outros', 'Outros carros'], ['docs', 'Notas e documentos']].map(([k, n]) => `<button data-a="filtro" data-k="${k}" aria-pressed="${filtro === k}">${n}</button>`).join('')}</div><div id="lista">${listar(v)}</div>`;
+  return `${topo('Histórico', true)}${seletor()}<label class="campo"><span>Buscar</span><input id="busca" type="search" value="${esc(busca)}" placeholder="Posto, tipo, observação"></label>
+  <div class="chips">${[['tudo', 'Tudo'], ['abast', 'Abastecimentos'], ['gasto', 'Gastos'], ['docs', 'Notas e documentos']].map(([k, n]) => `<button data-a="filtro" data-k="${k}" aria-pressed="${filtro === k}">${n}</button>`).join('')}</div><div id="lista">${listar(v)}</div>`;
 }
 function listar(v) {
   const q = norm(busca);
   if (filtro === 'docs') return (E.base.docs || []).filter(d => !q || norm([d.nome, d.tipo, d.obs].join(' ')).includes(q)).sort((a, b) => a.data < b.data ? 1 : -1).map(linhaDoc).join('') || '<p class="mut">Nenhum documento aqui. As notas ficam no Google Drive e aparecem depois de ligadas a um lançamento.</p>';
-  const l = v.regs.filter(r => (filtro === 'tudo' || (filtro === 'outros' ? r.carro !== 'meu' : r.carro === 'meu' && r.tipo === filtro)) && (!q || norm([nomeDe(r), r.local, r.obs, r.comb, r.data].join(' ')).includes(q)));
+  const l = v.deste.filter(r => (filtro === 'tudo' || r.tipo === filtro) && (!q || norm([nomeDe(r), r.local, r.obs, r.comb, r.data].join(' ')).includes(q)));
   let m = '', o = '';
   for (const r of l.slice(0, limite)) {
     const k = r.data.slice(0, 7);
@@ -145,25 +163,25 @@ function listar(v) {
   return (o || '<p class="mut">Nada encontrado.</p>') + (l.length > limite ? '<button class="sec" data-a="mais">Mostrar mais</button>' : '');
 }
 function noPeriodo(v) {
-  if (periodo === 'tudo') return v.meus;
-  if (periodo === '12') { const d = new Date(); d.setFullYear(d.getFullYear() - 1); const c = agora(d); return v.meus.filter(r => r.data > c); }
-  return v.meus.filter(r => r.data.startsWith(periodo));
+  if (periodo === 'tudo') return v.deste;
+  if (periodo === '12') { const d = new Date(); d.setFullYear(d.getFullYear() - 1); const c = agora(d); return v.deste.filter(r => r.data > c); }
+  return v.deste.filter(r => r.data.startsWith(periodo));
 }
 function relatorios(v) {
-  const l = noPeriodo(v), g = l.filter(custo), anos = [...new Set(v.meus.map(r => r.data.slice(0, 4)))].sort().reverse();
+  const l = noPeriodo(v), g = l.filter(custo), anos = [...new Set(v.deste.map(r => r.data.slice(0, 4)))].sort().reverse();
   const compra = soma(l.filter(r => r.grupo === 'Compra do carro')), com = compra && E.comCompra, t = soma(g) + (com ? compra : 0);
   const partes = GRUPOS.map(([n, c]) => [n, c, soma(g.filter(r => grupoDe(r) === n))]).concat(com ? [['Compra do carro', '#2a9d94', compra]] : []);
-  const kms = l.map(r => +r.km).filter(Boolean), antes = v.meus.find(r => r.km && l.length && r.data < l[l.length - 1].data);
+  const kms = l.map(r => +r.km).filter(Boolean), antes = v.deste.find(r => r.km && l.length && r.data < l[l.length - 1].data);
   const km = kms.length ? Math.max(...kms) - (antes ? +antes.km : Math.min(...kms)) : 0;
-  const ab = l.filter(r => r.kml), fu = l.filter(r => r.tipo === 'abast');
-  return `${topo('Relatórios', true)}<label class="campo"><span>Período</span><select id="periodo">${[['12', 'Últimos 12 meses'], ...anos.map(a => [a, a]), ['tudo', 'Desde o início']].map(([k, n]) => `<option value="${k}" ${k === periodo ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+  const ab = l.filter(r => r.kml), fu = l.filter(r => r.tipo === 'abast'), meu = carro === 'meu';
+  return `${topo('Relatórios', true)}${seletor()}<label class="campo"><span>Período</span><select id="periodo">${[['12', 'Últimos 12 meses'], ...anos.map(a => [a, a]), ['tudo', 'Desde o início']].map(([k, n]) => `<option value="${k}" ${k === periodo ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
   <div><p class="mut">Gasto no período</p><div class="total">${rs(t)}</div></div>
   ${compra ? `<label class="liga"><span>Incluir a compra do carro<span>${rs(compra)} no total e no custo por km</span></span><input type="checkbox" id="com-compra" ${E.comCompra ? 'checked' : ''}></label>` : ''}
-  <div class="tres"><div><b>${nf(km)} km</b>rodados</div><div><b>${km ? rs(t / km) : '–'}</b>por km</div><div><b>${ab.length ? nf(soma(ab, r => r.trecho) / soma(ab, r => r.ltrecho), 1) + ' km/l' : '–'}</b>consumo</div></div>
+  ${!meu ? '' : `<div class="tres"><div><b>${nf(km)} km</b>rodados</div><div><b>${km ? rs(t / km) : '–'}</b>por km</div><div><b>${ab.length ? nf(soma(ab, r => r.trecho) / soma(ab, r => r.ltrecho), 1) + ' km/l' : '–'}</b>consumo</div></div>`}
   <section><h2>Para onde foi</h2>${partes.map(([n, c, x]) => `<div class="grupo"><span>${n}</span><b>${rs(x)}</b><i style="--w:${t ? x / t * 100 : 0}%;--c:${c}"></i></div>`).join('')}</section>
-  <section><h2>Consumo médio por ${periodo === 'tudo' ? 'ano' : 'mês'} (km/l)</h2><svg class="graf" id="graf" role="img" aria-label="Consumo em km por litro ao longo do período"></svg></section>
+  ${!meu ? '' : `<section><h2>Consumo médio por ${periodo === 'tudo' ? 'ano' : 'mês'} (km/l)</h2><svg class="graf" id="graf" role="img" aria-label="Consumo em km por litro ao longo do período"></svg></section>`}
   <section><h2>Combustível</h2><div class="tres"><div><b>${nf(soma(fu, r => r.litros))} L</b>abastecidos</div><div><b>${fu.length ? rs(soma(fu) / soma(fu, r => r.litros)) : '–'}</b>média por litro</div><div><b>${fu.length}</b>abastecimentos</div></div></section>
-  ${porCombustivel(fu, ab)}`;
+  ${meu ? porCombustivel(fu, ab) : ''}`;
 }
 const CORCOMB = { 'Gas. Comum': 'var(--bar)', 'Gas. Aditivada': '#8c6fd1', Etanol: '#2a9d94' };
 function porCombustivel(fu, ab) {
@@ -223,8 +241,8 @@ function formLembrete(v) {
 /* ---------- lançamento ---------- */
 let F = null;
 function novo(c) {
-  const v = visao(), u = v.meus.find(r => r.tipo === 'abast'), pag = v.regs.find(r => r.pag)?.pag || PAG[0], ab = c === 'abast';
-  F = { reg: { id: novoId(), tipo: ab ? 'abast' : 'gasto', carro: 'meu', data: agora(), km: '', valor: '', pag, obs: '', fin: 'sim', ...(ab ? { comb: u?.comb || COMB[0], preco: '', litros: '', cheio: true, local: u?.local || '' } : { cat: c, grupo: '', local: '' }) }, novo: true, ordem: [], dataMexida: false, reiniciar: true };
+  const v = visao(), u = v.deste.find(r => r.tipo === 'abast') || v.meus.find(r => r.tipo === 'abast'), pag = v.regs.find(r => r.pag)?.pag || PAG[0], ab = c === 'abast';
+  F = { reg: { id: novoId(), tipo: ab ? 'abast' : 'gasto', carro, data: agora(), km: '', valor: '', pag, obs: '', fin: 'sim', ...(ab ? { comb: u?.comb || COMB[0], preco: '', litros: '', cheio: true, local: u?.carro === carro ? u.local || '' : '' } : { cat: c, grupo: '', local: '' }) }, novo: true, ordem: [], dataMexida: false, reiniciar: true };
   ir('form', {}, true);
 }
 function form(v) {
@@ -235,7 +253,7 @@ function form(v) {
   const cb = ab && r.comb && !COMB.includes(r.comb) ? [...COMB, r.comb] : COMB;
   const lem = !ab && r.carro === 'meu' && r.cat && lembreteDe(v, r.cat);
   return `${topoSub(F.novo ? (ab ? 'Abastecer' : r.cat || 'Novo gasto') : ab ? 'Abastecimento' : esc(r.cat))}<form id="fr" novalidate>
-  ${chips('carro', Object.entries(CARROS), r.carro)}
+  ${chips('carro', Object.keys(CARROS).map(k => [k, nomeCarro(k)]), r.carro)}
   ${ab ? '' : `<div class="campo"><span>Tipo de gasto</span>${chips('cat', tipos.map(t => [t, t]), r.cat)}</div>`}
   ${ab ? `${r.carro === 'meu' ? `<label class="campo grande"><span>Odômetro (km)${v.km ? ', último: ' + nf(v.km) : ''}</span><input id="f-km" inputmode="numeric" autocomplete="off" value="${esc(r.km)}"></label>` : ''}
   <label class="campo grande"><span>Valor total (R$)</span><input id="f-valor" inputmode="decimal" autocomplete="off" value="${campoNum(r.valor, 2)}"></label>
@@ -301,6 +319,7 @@ async function salvarForm() {
   E.fila.push({ opId: novoId(), op: 'salvar', reg });
   if (lem && (!lem.data || r.data.slice(0, 10) >= lem.data)) E.fila.push({ opId: novoId(), op: 'lembrete', item: { ...lem, data: r.data.slice(0, 10), km: r.km || (lem.cadaKm ? v.km : lem.km) || '' } });
   if (!gravar()) return;
+  if (F.novo) carro = reg.carro;
   F = null; ultimaTela = '';
   history.back();
   const x = visao().regs.find(y => y.id === reg.id);
@@ -378,7 +397,7 @@ const voltar = () => history.back();
 /* ---------- eventos ---------- */
 const acoes = {
   ir: b => { limite = 60; ir(b.dataset.t); }, voltar, ajustes: () => ir('ajustes', {}, true), duvidas: () => ir('duvidas', {}, true), sinc: () => sincronizar(true),
-  novo: b => novo(b.dataset.c),
+  novo: b => novo(b.dataset.c), escolherCarro,
   ocultar: () => { E.ocultar = !E.ocultar; gravar(); const y = scrollY; desenhar(); scrollTo(0, y); $('[data-a=ocultar]')?.focus({ preventScroll: true }); },
   abrir: b => { const r = visao().regs.find(x => x.id === b.dataset.id); if (r) { ultimaTela = tela; F = { reg: { ...r, fin: r.status === 'Não enviar' ? 'nao' : r.fin || 'sim' }, ordem: [] }; ir('form', {}, true); } },
   filtro: b => { filtro = b.dataset.k; limite = 60; desenhar(); }, mais: () => { limite += 100; $('#lista').innerHTML = listar(visao()); },
@@ -404,6 +423,10 @@ document.addEventListener('change', e => { if (e.target.id === 'periodo') { peri
 document.addEventListener('submit', e => {
   e.preventDefault();
   if (e.target.id === 'fr') salvarForm();
+  if (e.target.id === 'fk') {
+    for (const k of ['meu', 'parente']) { const x = n => $(`#k-${k}-${n}`).value.trim(); E.carros[k] = { modelo: x('modelo'), placa: x('placa').toUpperCase(), marca: x('marca') }; }
+    if (gravar()) { voltar(); avisar('Carros salvos.'); }
+  }
   if (e.target.id === 'fl') {
     const n = $('#l-nome').value.trim(), i = id => ler($(id).value, true) || '';
     if (!n) return void ($('#erro').textContent = 'Dê um nome ao lembrete.');
