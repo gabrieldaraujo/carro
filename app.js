@@ -23,11 +23,16 @@ const GRUPOS = [['Combustível', 'var(--bar)'], ['Manutenção e reparos', 'var(
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const MESLONGO = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 
+/* A aba "Outros carros" não tem coluna de odômetro: ele vai no começo da observação, "Odômetro: 221.900 km · resto". */
+const KMOBS = /^Odômetro: ([\d.]+) km(?: · |$)/;
+function separarKm(r) { const m = r.carro !== 'meu' && KMOBS.exec(r.obs || ''); return m ? { ...r, km: +m[1].replace(/\./g, ''), obs: r.obs.slice(m[0].length) } : r; }
+const juntarKm = r => r.carro === 'meu' || !r.km ? r : { ...r, km: '', obs: `Odômetro: ${nf(r.km)} km${r.obs ? ' · ' + r.obs : ''}` };
+
 /** O que a planilha tem, mais o que ainda está na fila. */
 function visao() {
-  const regs = new Map(E.base.regs.map(r => [r.id, r])), lem = new Map(E.base.lembretes.map(l => [l.nome, l])), duv = { ...E.base.duvidas };
+  const regs = new Map(E.base.regs.map(r => [r.id, separarKm(r)])), lem = new Map(E.base.lembretes.map(l => [l.nome, l])), duv = { ...E.base.duvidas };
   for (const o of E.fila) {
-    if (o.op === 'salvar') regs.set(o.reg.id, { ...o.reg, status: regs.get(o.reg.id)?.status || '', pend: true, erro: o.erro });
+    if (o.op === 'salvar') regs.set(o.reg.id, { ...separarKm(o.reg), status: regs.get(o.reg.id)?.status || '', pend: true, erro: o.erro });
     else if (o.op === 'apagar') { regs.delete(o.id); delete duv[o.id]; }
     else if (o.op === 'decidir') delete duv[o.id];
     else if (o.op === 'lembrete') { if (o.antigo && o.antigo !== o.item.nome) lem.delete(o.antigo); lem.set(o.item.nome, o.item); }
@@ -122,7 +127,7 @@ const topo = (t, olho) => `<header class="topo"><h1>${t}</h1>${olho ? botaoOlho(
 const topoSub = t => `<header class="topo"><div><button class="icone" data-a="voltar" aria-label="Voltar" style="margin-left:-12px">${ic('volta')}</button><h1 style="font-size:21px">${t}</h1></div></header>`;
 function linha(r) {
   const st = r.erro ? 'não enviado: ' + r.erro : r.pend ? 'aguardando envio' : r.status === 'Decidir' ? 'conferir no financeiro' : '';
-  const sub = [dia(r.data), r.tipo === 'abast' ? nf(r.litros, 1) + ' L' : '', docsDe(r.id).length ? 'com nota' : '', r.kml ? nf(r.kml, 1) + ' km/l' : '', r.carro !== carro ? nomeCarro(r.carro) : '', st].filter(Boolean).join(' · ');
+  const sub = [dia(r.data), r.tipo === 'abast' ? nf(r.litros, 1) + ' L' : '', r.carro !== 'meu' && r.km ? nf(r.km) + ' km' : '', docsDe(r.id).length ? 'com nota' : '', r.kml ? nf(r.kml, 1) + ' km/l' : '', r.carro !== carro ? nomeCarro(r.carro) : '', st].filter(Boolean).join(' · ');
   return `<button class="lin" data-a="abrir" data-id="${esc(r.id)}"><span class="bola">${ic(icDe(r))}</span><span class="meio">${esc(nomeDe(r))}<span>${esc(sub)}</span></span><span class="val">${rs(r.valor)}</span></button>`;
 }
 function botaoSinc() {
@@ -252,6 +257,7 @@ function form(v) {
   const chips = (nome, l, val) => `<div class="chips" role="group" aria-label="${nome}">${l.map(([k, n]) => `<button type="button" data-a="chip" data-f="${nome}" data-v="${esc(k)}" aria-pressed="${k === val}">${esc(n)}</button>`).join('')}</div>`;
   const cb = ab && r.comb && !COMB.includes(r.comb) ? [...COMB, r.comb] : COMB;
   const lem = !ab && r.carro === 'meu' && r.cat && lembreteDe(v, r.cat);
+  const ultKm = r.carro === 'parente' ? Math.max(0, ...v.regs.filter(x => x.carro === 'parente' && x.id !== r.id).map(x => +x.km || 0)) : 0;
   return `${topoSub(F.novo ? (ab ? 'Abastecer' : r.cat || 'Novo gasto') : ab ? 'Abastecimento' : esc(r.cat))}<form id="fr" novalidate>
   ${chips('carro', Object.keys(CARROS).map(k => [k, nomeCarro(k)]), r.carro)}
   ${ab ? '' : `<div class="campo"><span>Tipo de gasto</span>${chips('cat', tipos.map(t => [t, t]), r.cat)}</div>`}
@@ -265,7 +271,7 @@ function form(v) {
   <label class="campo"><span>${ab ? 'Posto' : 'Local (opcional)'}</span><input id="f-local" list="locais" maxlength="80" value="${esc(r.local)}"><datalist id="locais">${locais.map(x => `<option value="${esc(x)}">`).join('')}</datalist></label>
   <div class="campo"><span>Pagamento</span>${chips('pag', PAG.map(p => [p, p]), r.pag)}</div>
   <label class="campo"><span>Data e hora</span><input id="f-data" type="datetime-local" value="${esc(r.data)}"></label>
-  ${!ab && r.carro === 'meu' ? `<label class="campo"><span>Odômetro (opcional)</span><input id="f-km" inputmode="numeric" autocomplete="off" value="${esc(r.km)}"></label>` : ''}
+  ${!ab || r.carro !== 'meu' ? `<label class="campo"><span>Odômetro (opcional)${ultKm ? ', último: ' + nf(ultKm) : ''}</span><input id="f-km" inputmode="numeric" autocomplete="off" value="${esc(r.km)}"></label>` : ''}
   <label class="campo"><span>Observação (opcional)</span><input id="f-obs" maxlength="300" value="${esc(r.obs)}"></label>
   ${lem && F.novo ? `<label class="liga"><span>Reiniciar o lembrete<span>${esc(lem.nome)}</span></span><input type="checkbox" id="f-rein" ${F.reiniciar ? 'checked' : ''}></label>` : ''}
   ${hist ? '<p class="mut">Registro do Drivvo: fica só na planilha do carro.</p>' : `<label class="liga"><span>Enviar ao Controle Financeiro<span id="dica">${dicaFin(r)}</span></span><input type="checkbox" id="f-fin" ${r.fin !== 'nao' ? 'checked' : ''}></label>`}
@@ -274,7 +280,7 @@ function form(v) {
 }
 const dicaFin = r => /^Vinculado/.test(r.status || '') ? 'Já vinculado a uma compra existente' : r.cat === 'Seguro' ? 'Deixe desligado se as parcelas já entram por lá' : r.carro === 'alugado' ? 'Entra em Viagens' : r.carro === 'parente' ? 'Entra em Parentes' : 'Entra em Veículo';
 const lembreteDe = (v, cat) => { const c = norm(cat); return v.lembretes.find(l => norm(l.nome).startsWith(c) || c.startsWith(norm(l.nome))); };
-function prepararForm() { if (F.novo && !F.focou) { F.focou = true; const c = F.reg.tipo === 'abast' ? $('#f-km') : F.reg.cat ? $('#f-valor') : null; c?.focus(); } }
+function prepararForm() { if (F.novo && !F.focou) { F.focou = true; const c = F.reg.tipo === 'abast' ? $(F.reg.carro === 'meu' ? '#f-km' : '#f-valor') : F.reg.cat ? $('#f-valor') : null; c?.focus(); } }
 function colher() {
   const r = F.reg, t = id => $('#f-' + id);
   if (t('km')) r.km = ler(t('km').value, true) || '';
@@ -305,18 +311,17 @@ async function salvarForm() {
   if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(r.data)) return erro('Confira a data.');
   if (r.data > agora(new Date(Date.now() + 864e5))) return erro('A data está no futuro.');
   if (r.tipo === 'abast' && Math.abs(r.preco * r.litros - r.valor) > Math.max(.1, r.valor * .01)) return erro('Preço × litros não bate com o total.');
-  if (meu && r.km) {
-    const o = v.meus.filter(x => x.id !== r.id && x.km), a = o.find(x => x.data <= r.data), d = o.filter(x => x.data > r.data).pop();
+  if (r.carro !== 'alugado' && r.km) {
+    const o = v.regs.filter(x => x.carro === r.carro && x.id !== r.id && x.km), a = o.find(x => x.data <= r.data), d = o.filter(x => x.data > r.data).pop();
     if (a && r.km < a.km && !await confirmar('Odômetro menor que o anterior', `Em ${dia(a.data)} estava em ${nf(a.km)} km. Salvar mesmo assim?`, 'Salvar')) return;
     if (d && r.km > d.km && !await confirmar('Odômetro maior que o seguinte', `Em ${dia(d.data)} estava em ${nf(d.km)} km. Salvar mesmo assim?`, 'Salvar')) return;
-    if (a && r.km - a.km > 3000 && !await confirmar('Confira o odômetro', `São ${nf(r.km - a.km)} km a mais que em ${dia(a.data)}. Está certo?`, 'Está certo')) return;
+    if (meu && a && r.km - a.km > 3000 && !await confirmar('Confira o odômetro', `São ${nf(r.km - a.km)} km a mais que em ${dia(a.data)}. Está certo?`, 'Está certo')) return;
   }
   if (r.tipo === 'gasto') r.grupo = TIPOS.find(t => t[0] === r.cat)?.[1] || r.grupo || 'Manutenção e reparos';
-  if (!meu) r.km = '';
   const reg = { ...r }; for (const k of ['pend', 'erro', 'kml', 'trecho', 'ltrecho', 'queimou', 'status']) delete reg[k];
   const lem = F.novo && meu && r.tipo === 'gasto' && F.reiniciar && lembreteDe(v, r.cat);
   E.fila = E.fila.filter(o => !(o.op === 'salvar' && o.reg.id === reg.id && !o.voando));
-  E.fila.push({ opId: novoId(), op: 'salvar', reg });
+  E.fila.push({ opId: novoId(), op: 'salvar', reg: juntarKm(reg) });
   if (lem && (!lem.data || r.data.slice(0, 10) >= lem.data)) E.fila.push({ opId: novoId(), op: 'lembrete', item: { ...lem, data: r.data.slice(0, 10), km: r.km || (lem.cadaKm ? v.km : lem.km) || '' } });
   if (!gravar()) return;
   if (F.novo) carro = reg.carro;
