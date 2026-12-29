@@ -374,8 +374,23 @@ async function sincronizar(manual) {
   if (denovo) { denovo = false; sincronizar(); }
 }
 /** Não redesenha formulários abertos, para não perder o que está sendo digitado. */
+/* O Android pode fechar o app enquanto outro está aberto: o que foi digitado fica guardado até voltar. */
+function guardarRascunho() {
+  if (!['form', 'formLembrete', 'carros'].includes(tela)) return;
+  if (tela === 'form') colher();
+  const campos = [...document.querySelectorAll('#tela form [id]')].filter(c => 'value' in c && c.tagName !== 'BUTTON').map(c => [c.id, c.type === 'checkbox' ? c.checked : c.value]);
+  try { sessionStorage.setItem('rascunho', JSON.stringify({ tela, arg, F, campos, ultimaTela })); } catch { /* sem armazenamento de sessão */ }
+}
+function largarRascunho() { try { sessionStorage.removeItem('rascunho'); } catch { /* idem */ } }
+function retomarRascunho() {
+  let r; try { r = JSON.parse(sessionStorage.getItem('rascunho')); } catch { return; }
+  largarRascunho();
+  if (!r || (r.tela === 'form' && !r.F)) return;
+  F = r.F; ultimaTela = r.ultimaTela; ir(r.tela, r.arg, true);
+  for (const [id, v] of r.campos) { const c = document.getElementById(id); if (c) c.type === 'checkbox' ? c.checked = v : c.value = v; }
+}
 function atualizarTela() {
-  if (['form', 'formLembrete', 'ajustes'].includes(tela)) return;
+  if ($('#tela form')) return; // nunca redesenhar por cima do que está sendo digitado
   if (tela === 'historico') { $('#lista').innerHTML = listar(visao()); return; }
   const y = scrollY; desenhar(); scrollTo(0, y);
 }
@@ -444,13 +459,13 @@ document.addEventListener('submit', e => {
 });
 addEventListener('popstate', () => { F = null; const t = ultimaTela && ultimaTela !== 'form' ? ultimaTela : tela === 'formLembrete' ? 'lembretes' : 'inicio'; ultimaTela = ''; const y = t === 'historico'; tela = t; arg = {}; desenhar(); if (!y) scrollTo(0, 0); });
 addEventListener('online', () => sincronizar());
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { sincronizar(); atualizarTela(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) guardarRascunho(); else { largarRascunho(); sincronizar(); atualizarTela(); } });
 addEventListener('resize', () => { if (tela === 'relatorios') grafico(visao()); });
 
 const h = location.hash; if (h) history.replaceState(null, '', location.pathname);
 if (!h) retomarTela();
 desenhar();
-if (h === '#novo-abast') novo('abast'); else if (h === '#novo-pedagio') novo('Pedágio');
+if (h === '#novo-abast') novo('abast'); else if (h === '#novo-pedagio') novo('Pedágio'); else retomarRascunho();
 sincronizar();
 navigator.storage?.persist?.();
 if ('serviceWorker' in navigator) {
