@@ -93,23 +93,31 @@ const linhaDoc = d => { const r = d.reg && E.base.regs.find(x => x.id === d.reg)
 /* ---------- telas ---------- */
 let tela = 'inicio', arg = {}, filtro = 'tudo', busca = '', limite = 60, periodo = '12';
 let ultimaTela = '', carro = 'meu'; // o app sempre abre no meu carro
-const nomeCarro = k => E.carros[k]?.modelo || CARROS[k];
-const bolaCarro = k => { const m = MARCAS[E.carros[k]?.marca]; return `<span class="bola">${m ? `<svg class="marca" viewBox="0 0 24 24" aria-hidden="true"><path d="${m[1]}"/></svg>` : ic('carro')}</span>`; };
-const placaCarro = k => E.carros[k]?.placa || (k === 'meu' && !E.carros.meu?.modelo ? 'Toque para escolher' : '');
-const seletor = () => `<button class="qual" data-a="escolherCarro" aria-label="Trocar de carro. Atual: ${esc(nomeCarro(carro))}">${bolaCarro(carro)}<span class="meio">${esc(nomeCarro(carro))}<span>${esc(placaCarro(carro))}</span></span><span aria-hidden="true">▾</span></button>`;
+/* Modelo, placa e marca: o que foi digitado neste celular ou, sem isso, a linha "carro-meu" / "carro-parente" da aba Documentos. */
+const FROTA = ['meu', 'parente'], ehCarro = d => /^carro-/.test(d.reg);
+function dadosCarro(k) {
+  const c = E.carros[k];
+  if (c && (c.modelo || c.placa || c.marca)) return c;
+  const d = (E.base.docs || []).find(x => x.reg === 'carro-' + k);
+  return d ? { modelo: d.nome, placa: d.obs, marca: Object.keys(MARCAS).find(m => norm(MARCAS[m][0]) === norm(d.tipo)) || '' } : {};
+}
+const nomeCarro = k => dadosCarro(k).placa || dadosCarro(k).modelo || CARROS[k];
+const bolaCarro = k => { const m = MARCAS[dadosCarro(k).marca]; return `<span class="bola">${m ? `<svg class="marca" viewBox="0 0 24 24" aria-hidden="true"><path d="${m[1]}"/></svg>` : ic('carro')}</span>`; };
+const modeloCarro = k => { const c = dadosCarro(k); return c.placa ? c.modelo || '' : c.modelo ? '' : 'Toque para informar a placa'; };
+const seletor = () => `<button class="qual" data-a="escolherCarro" aria-label="Trocar de carro. Atual: ${esc(nomeCarro(carro))}">${bolaCarro(carro)}<span class="meio">${esc(nomeCarro(carro))}<span>${esc(modeloCarro(carro))}</span></span><span aria-hidden="true">▾</span></button>`;
 function escolherCarro() {
   const d = $('#dialogo');
-  d.innerHTML = `<div><h2>Qual carro?</h2>${['meu', 'parente', 'alugado'].map(k => `<button class="lin" value="${k}" ${k === carro ? 'aria-current="true"' : ''}>${bolaCarro(k)}<span class="meio">${esc(nomeCarro(k))}<span>${esc([E.carros[k]?.placa, E.carros[k]?.modelo && k === 'parente' ? 'carro de parente' : '', k === 'meu' ? 'padrão' : ''].filter(Boolean).join(' · '))}</span></span>${k === carro ? ic('ok') : ''}</button>`).join('')}<button class="sec" value="editar">Editar modelo, placa e marca</button></div>`;
+  d.innerHTML = `<div><h2>Qual carro?</h2>${FROTA.map(k => `<button class="lin" value="${k}" ${k === carro ? 'aria-current="true"' : ''}>${bolaCarro(k)}<span class="meio">${esc(nomeCarro(k))}<span>${esc([dadosCarro(k).placa && dadosCarro(k).modelo, k === 'meu' ? 'padrão' : ''].filter(Boolean).join(' · '))}</span></span>${k === carro ? ic('ok') : ''}</button>`).join('')}<button class="sec" value="editar">Editar modelo, placa e marca</button></div>`;
   d.returnValue = ''; d.onclick = e => { const b = e.target.closest('button'); if (b) d.close(b.value); else if (e.target === d) d.close(''); };
-  d.onclose = () => { const x = d.returnValue; if (x === 'editar') ir('carros', {}, true); else if (CARROS[x]) { carro = x; limite = 60; desenhar(); scrollTo(0, 0); } };
+  d.onclose = () => { const x = d.returnValue; if (x === 'editar') ir('carros', {}, true); else if (FROTA.includes(x)) { carro = x; limite = 60; desenhar(); scrollTo(0, 0); } };
   d.showModal();
 }
 function carros() {
-  return `${topoSub('Carros')}<form id="fk" novalidate>${[['meu', 'Meu carro'], ['parente', 'Carro de parente']].map(([k, t]) => { const c = E.carros[k] || {}; return `<h2>${t}</h2>
+  return `${topoSub('Carros')}<form id="fk" novalidate>${[['meu', 'Meu carro'], ['parente', 'Carro de parente']].map(([k, t]) => { const c = dadosCarro(k); return `<h2>${t}</h2>
   <label class="campo"><span>Modelo</span><input id="k-${k}-modelo" maxlength="30" autocomplete="off" value="${esc(c.modelo)}"></label>
   <div class="dois"><label class="campo"><span>Placa</span><input id="k-${k}-placa" maxlength="8" autocomplete="off" autocapitalize="characters" value="${esc(c.placa)}"></label>
   <label class="campo"><span>Marca</span><select id="k-${k}-marca"><option value="">Outra</option>${Object.entries(MARCAS).map(([m, [n]]) => `<option value="${m}" ${c.marca === m ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div>`; }).join('')}
-  <button class="pri">Salvar</button><p class="mut">Modelo, placa e marca ficam só neste celular.</p></form>`;
+  <button class="pri">Salvar</button><p class="mut">O que você mudar aqui vale só neste celular.</p></form>`;
 }
 function ir(t, a = {}, sub = false) {
   if (sub) history.pushState({ t }, '');
@@ -118,7 +126,7 @@ function ir(t, a = {}, sub = false) {
 // Ao puxar para atualizar, o app reabre na mesma tela.
 const ABAS = ['inicio', 'historico', 'relatorios', 'lembretes'];
 function lembrarTela() { if (ABAS.includes(tela)) try { sessionStorage.setItem('tela', JSON.stringify([tela, filtro, periodo, carro])); } catch { /* sem armazenamento de sessão */ } }
-function retomarTela() { try { const [t, f, p, c] = JSON.parse(sessionStorage.getItem('tela')); if (ABAS.includes(t)) { tela = t; filtro = f === 'outros' ? 'tudo' : f; periodo = p; if (CARROS[c]) carro = c; } } catch { /* primeira abertura */ } }
+function retomarTela() { try { const [t, f, p, c] = JSON.parse(sessionStorage.getItem('tela')); if (ABAS.includes(t)) { tela = t; filtro = f === 'outros' ? 'tudo' : f; periodo = p; if (FROTA.includes(c)) carro = c; } } catch { /* primeira abertura */ } }
 function desenhar() {
   lembrarTela();
   const v = visao();
@@ -163,7 +171,7 @@ function historico(v) {
 }
 function listar(v) {
   const q = norm(busca);
-  if (filtro === 'docs') return (E.base.docs || []).filter(d => !q || norm([d.nome, d.tipo, d.obs].join(' ')).includes(q)).sort((a, b) => a.data < b.data ? 1 : -1).map(linhaDoc).join('') || '<p class="mut">Nenhum documento aqui. As notas ficam no Google Drive e aparecem depois de ligadas a um lançamento.</p>';
+  if (filtro === 'docs') return (E.base.docs || []).filter(d => !ehCarro(d)).filter(d => !q || norm([d.nome, d.tipo, d.obs].join(' ')).includes(q)).sort((a, b) => a.data < b.data ? 1 : -1).map(linhaDoc).join('') || '<p class="mut">Nenhum documento aqui. As notas ficam no Google Drive e aparecem depois de ligadas a um lançamento.</p>';
   const l = v.deste.filter(r => (filtro === 'tudo' || r.tipo === filtro) && (!q || norm([nomeDe(r), r.local, r.obs, r.comb, r.data].join(' ')).includes(q)));
   let m = '', o = '';
   for (const r of l.slice(0, limite)) {
@@ -266,7 +274,7 @@ function form(v) {
   const lem = !ab && r.carro === 'meu' && r.cat && lembreteDe(v, r.cat);
   const ultKm = r.carro === 'parente' ? Math.max(0, ...v.regs.filter(x => x.carro === 'parente' && x.id !== r.id).map(x => +x.km || 0)) : 0;
   return `${topoSub(F.novo ? (ab ? 'Abastecer' : r.cat || 'Novo gasto') : ab ? 'Abastecimento' : esc(r.cat))}<form id="fr" novalidate>
-  ${chips('carro', Object.keys(CARROS).map(k => [k, nomeCarro(k)]), r.carro)}
+  ${chips('carro', [...FROTA, ...(FROTA.includes(r.carro) ? [] : [r.carro])].map(k => [k, nomeCarro(k)]), r.carro)}
   ${ab ? '' : `<div class="campo"><span>Tipo de gasto</span>${chips('cat', tipos.map(t => [t, t]), r.cat)}</div>`}
   ${ab ? `${r.carro === 'meu' ? `<label class="campo grande"><span>Odômetro (km)${v.km ? ', último: ' + nf(v.km) : ''}</span><input id="f-km" inputmode="numeric" autocomplete="off" value="${esc(r.km)}"></label>` : ''}
   <label class="campo grande"><span>Valor total (R$)</span><input id="f-valor" inputmode="decimal" autocomplete="off" value="${campoNum(r.valor, 2)}"></label>
