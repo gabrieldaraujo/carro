@@ -117,7 +117,7 @@ function carros() {
   <label class="campo"><span>Modelo</span><input id="k-${k}-modelo" maxlength="30" autocomplete="off" value="${esc(c.modelo)}"></label>
   <div class="dois"><label class="campo"><span>Placa</span><input id="k-${k}-placa" maxlength="8" autocomplete="off" autocapitalize="characters" value="${esc(c.placa)}"></label>
   <label class="campo"><span>Marca</span><select id="k-${k}-marca"><option value="">Outra</option>${Object.entries(MARCAS).map(([m, [n]]) => `<option value="${m}" ${c.marca === m ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div>`; }).join('')}
-  <button class="pri">Salvar</button><p class="mut">O que você mudar aqui vale só neste celular.</p></form>`;
+  <button class="pri">Salvar</button><p class="mut">O que você mudar aqui vale só neste aparelho.</p></form>`;
 }
 function ir(t, a = {}, sub = false) {
   if (sub) history.pushState({ t }, '');
@@ -131,6 +131,7 @@ function desenhar() {
   lembrarTela();
   const v = visao();
   $('#tela').innerHTML = ({ inicio, historico, relatorios, lembretes, form, formLembrete, ajustes, duvidas, carros })[tela](v);
+  $('#tela').dataset.tela = tela;
   $('#nav').innerHTML = [['inicio', 'Início', 'casa'], ['historico', 'Histórico', 'lista'], ['relatorios', 'Relatórios', 'graf'], ['lembretes', 'Lembretes', 'sino']]
     .map(([t, n, i]) => `<button data-a="ir" data-t="${t}" class="${tela === t ? 'on' : ''}" ${tela === t ? 'aria-current="page"' : ''}>${ic(i)}<span>${n}</span></button>`).join('');
   if (tela === 'relatorios') grafico(v);
@@ -156,14 +157,14 @@ function inicio(v) {
   const prox = !meu ? [] : v.lembretes.map(l => ({ l, s: situ(l, v.km) })).filter(x => x.s.nome !== 'Em dia');
   const nd = Object.keys(v.duvidas).length;
   return `<header class="topo home"><h1 class="so-leitor">Meu carro</h1>${seletor()}<div>${botaoOlho()}<button class="icone" data-a="ajustes" aria-label="Ajustes">${ic('ajuste')}</button></div></header>
-  <div><div class="topo estado"><p class="mut">Gasto em ${MESLONGO[h.getMonth()]}</p>${botaoSinc()}</div><div class="total">${rs(ms[5].v)}</div></div>
+  <div class="col"><div><div class="topo estado"><p class="mut">Gasto em ${MESLONGO[h.getMonth()]}</p>${botaoSinc()}</div><div class="total">${rs(ms[5].v)}</div></div>
   <div class="barras" role="img" aria-label="${ms.map(m => m.n + ' ' + rs(m.v)).join(', ')}">${ms.map((m, i) => `<div class="${i === 5 ? 'on' : ''}"><i style="height:${m.v / mx * 100}%"></i>${m.n}</div>`).join('')}</div>
   ${!meu && !ab.length ? '' : `<div class="tres"><div><b>${ab.length ? nf(soma(ab, r => r.trecho) / soma(ab, r => r.ltrecho), 1) + ' km/l' : '–'}</b>média recente</div><div><b>${odo ? nf(odo) + ' km' : '–'}</b>último odômetro registrado</div><div><b>${ab.length ? nf(ab[0].kml, 1) + ' km/l' : '–'}</b>último trecho</div></div>`}
   ${nd ? `<button class="faixa" data-a="duvidas"><span><b>${nd} gasto${nd > 1 ? 's' : ''} para conferir</b>Pode já estar no Controle Financeiro</span>${'›'}</button>` : ''}
-  ${prox.map(x => `<button class="faixa" data-a="ir" data-t="lembretes"><span><b>${esc(x.l.nome)}</b>${x.s.texto}</span>›</button>`).join('')}
-  <div class="atalhos">${[['abast', 'Abastecer', 'posto'], ['Pedágio', 'Pedágio', 'via'], ['Estacionamento', 'Vaga', 'vaga'], ['Lavagem', 'Lavagem', 'gota']].map(([c, n, i]) => `<button data-a="novo" data-c="${c}">${ic(i)}${n}</button>`).join('')}</div>
-  <section><h2>Últimos lançamentos</h2>${v.deste.slice(0, 4).map(linha).join('') || `<p class="mut">Nenhum lançamento ainda.${E.conf.url ? '' : ' Conecte a planilha para trazer o histórico.'}</p>`}</section>
-  <button class="pri" data-a="novo" data-c="">${ic('mais')}Outro gasto</button>`;
+  ${prox.map(x => `<button class="faixa" data-a="ir" data-t="lembretes"><span><b>${esc(x.l.nome)}</b>${x.s.texto}</span>›</button>`).join('')}</div>
+  <div class="col"><div class="atalhos">${[['abast', 'Abastecer', 'posto'], ['Pedágio', 'Pedágio', 'via'], ['Estacionamento', 'Vaga', 'vaga'], ['Lavagem', 'Lavagem', 'gota']].map(([c, n, i]) => `<button data-a="novo" data-c="${c}">${ic(i)}${n}</button>`).join('')}</div>
+  <section class="ult"><h2>Últimos lançamentos</h2>${v.deste.slice(0, 8).map(linha).join('') || `<p class="mut">Nenhum lançamento ainda.${E.conf.url ? '' : ' Conecte a planilha para trazer o histórico.'}</p>`}</section>
+  <button class="pri" data-a="novo" data-c="">${ic('mais')}Outro gasto</button></div>`;
 }
 function historico(v) {
   return `${topo('Histórico', true)}${seletor()}<label class="campo"><span>Buscar</span><input id="busca" type="search" value="${esc(busca)}" placeholder="Posto, tipo, observação"></label>
@@ -195,13 +196,13 @@ function relatorios(v) {
   const ab = l.filter(r => r.kml), fu = l.filter(r => r.tipo === 'abast'), meu = carro === 'meu', cons = meu || ab.length;
   const kml = ab.length ? soma(ab, r => r.trecho) / soma(ab, r => r.ltrecho) : 0;
   return `${topo('Relatórios', true)}${seletor()}<label class="campo"><span>Período</span><select id="periodo">${[['12', 'Últimos 12 meses'], ...anos.map(a => [a, a]), ['tudo', 'Desde o início']].map(([k, n]) => `<option value="${k}" ${k === periodo ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
-  <div><p class="mut">Gasto no período</p><div class="total">${rs(t)}</div></div>
+  <div class="col"><div><p class="mut">Gasto no período</p><div class="total">${rs(t)}</div></div>
   ${compra ? `<label class="liga"><span>Incluir a compra do carro<span>${rs(compra)} no total e no custo por km</span></span><input type="checkbox" id="com-compra" ${E.comCompra ? 'checked' : ''}></label>` : ''}
   ${!cons ? '' : !meu ? `<div class="tres"><div><b>${nf(soma(ab, r => r.trecho))} km</b>medidos</div><div><b>${rs(soma(fu) / soma(fu, r => r.litros) / kml)}</b>combustível/km</div><div><b>${nf(kml, 1)} km/l</b>consumo</div></div>` : `<div class="tres"><div><b>${nf(km)} km</b>rodados</div><div><b>${km ? rs(t / km) : '–'}</b>por km</div><div><b>${kml ? nf(kml, 1) + ' km/l' : '–'}</b>consumo</div></div>`}
   <section><h2>Para onde foi</h2>${partes.map(([n, c, x]) => `<div class="grupo"><span>${n}</span><b>${rs(x)}</b><i style="--w:${t ? x / t * 100 : 0}%;--c:${c}"></i></div>`).join('')}</section>
   ${!cons ? '' : `<section><h2>Consumo médio por ${periodo === 'tudo' ? 'ano' : 'mês'} (km/l)</h2><svg class="graf" id="graf" role="img" aria-label="Consumo em km por litro ao longo do período"></svg></section>`}
-  <section><h2>Combustível</h2><div class="tres"><div><b>${nf(soma(fu, r => r.litros))} L</b>abastecidos</div><div><b>${fu.length ? rs(soma(fu) / soma(fu, r => r.litros)) : '–'}</b>média por litro</div><div><b>${fu.length}</b>abastecimentos</div></div></section>
-  ${cons ? porCombustivel(fu, ab) : ''}`;
+  </div><div class="col"><section><h2>Combustível</h2><div class="tres"><div><b>${nf(soma(fu, r => r.litros))} L</b>abastecidos</div><div><b>${fu.length ? rs(soma(fu) / soma(fu, r => r.litros)) : '–'}</b>média por litro</div><div><b>${fu.length}</b>abastecimentos</div></div></section>
+  ${cons ? porCombustivel(fu, ab) : ''}</div>`;
 }
 const CORCOMB = { 'Gas. Comum': 'var(--bar)', 'Gas. Aditivada': '#8c6fd1', Etanol: '#2a9d94' };
 function porCombustivel(fu, ab) {
@@ -363,9 +364,10 @@ function ajustes() {
   <label class="campo"><span>Endereço do servidor</span><input id="c-url" type="url" autocomplete="off" placeholder="https://script.google.com/macros/s/.../exec" value="${esc(E.conf.url)}"></label>
   <label class="campo"><span>Chave de acesso</span><input id="c-chave" type="password" autocomplete="off" value="${esc(E.conf.chave)}"></label>
   <p class="erro" id="erro" role="alert"></p><button class="pri">Salvar e sincronizar</button></form>
-  <section><h2>Situação</h2><p>${E.fila.length ? `${E.fila.length} alteraç${E.fila.length > 1 ? 'ões' : 'ão'} só neste celular` : 'Nada pendente'}</p><p class="mut">${E.ultima ? 'Última sincronização: ' + dia(E.ultima) + ', ' + E.ultima.slice(11) : 'Ainda não sincronizou'}</p>${E.aviso ? '<p class="erro">Os gastos estão na planilha do carro, mas o Controle Financeiro não respondeu. Tento de novo na próxima vez.</p>' : ''}</section>
+  <section><h2>Situação</h2><p>${E.fila.length ? `${E.fila.length} alteraç${E.fila.length > 1 ? 'ões' : 'ão'} só neste aparelho` : 'Nada pendente'}</p><p class="mut">${E.ultima ? 'Última sincronização: ' + dia(E.ultima) + ', ' + E.ultima.slice(11) : 'Ainda não sincronizou'}</p>${E.aviso ? '<p class="erro">Os gastos estão na planilha do carro, mas o Controle Financeiro não respondeu. Tento de novo na próxima vez.</p>' : ''}</section>
+  ${E.conf.url ? '<section><h2>Usar em outro aparelho</h2><p class="mut">Copie a conexão aqui, abra o app no outro aparelho e cole em "Endereço do servidor". Ela dá acesso aos dados do carro: trate como senha.</p><button class="sec" data-a="copiarConexao" style="margin-top:12px">Copiar conexão</button></section>' : ''}
   <button class="sec" data-a="copia">Baixar cópia de segurança</button>
-  <p class="mut">Não limpe os dados do Chrome com lançamentos pendentes: eles existem só no celular até serem enviados.</p><p class="mut">Versão 1</p>`;
+  <p class="mut">Não limpe os dados do Chrome com lançamentos pendentes: eles existem só neste aparelho até serem enviados.</p><p class="mut">Versão 1</p>`;
 }
 
 /* ---------- sincronização ---------- */
@@ -433,6 +435,7 @@ const voltar = () => history.back();
 /* ---------- eventos ---------- */
 const acoes = {
   ir: b => { limite = 60; ir(b.dataset.t); }, voltar, ajustes: () => ir('ajustes', {}, true), duvidas: () => ir('duvidas', {}, true), sinc: () => sincronizar(true),
+  copiarConexao: async () => { try { await navigator.clipboard.writeText(E.conf.url + '#' + E.conf.chave); avisar('Conexão copiada.'); } catch { avisar('Não consegui copiar. Tente de novo.'); } },
   novo: b => novo(b.dataset.c), escolherCarro,
   ocultar: () => { E.ocultar = !E.ocultar; gravar(); const y = scrollY; desenhar(); scrollTo(0, y); $('[data-a=ocultar]')?.focus({ preventScroll: true }); },
   abrir: b => { const r = visao().regs.find(x => x.id === b.dataset.id); if (r) { ultimaTela = tela; F = { reg: { ...r, fin: r.status === 'Não enviar' ? 'nao' : r.fin || 'sim' }, ordem: [] }; ir('form', {}, true); } },
@@ -479,6 +482,10 @@ document.addEventListener('submit', e => {
   }
 });
 addEventListener('popstate', () => { F = null; const t = ultimaTela && ultimaTela !== 'form' ? ultimaTela : tela === 'formLembrete' ? 'lembretes' : 'inicio'; ultimaTela = ''; const y = t === 'historico'; tela = t; arg = {}; desenhar(); if (!y) scrollTo(0, 0); });
+document.addEventListener('input', e => { // conexão copiada de outro aparelho: endereço#chave
+  const m = e.target.id === 'c-url' && /^(https:\/\/\S+\/exec)#(\S+)$/.exec(e.target.value.trim());
+  if (m) { e.target.value = m[1]; $('#c-chave').value = m[2]; }
+});
 addEventListener('online', () => sincronizar());
 document.addEventListener('visibilitychange', () => { if (document.hidden) guardarRascunho(); else { largarRascunho(); sincronizar(); atualizarTela(); } });
 addEventListener('resize', () => { if (tela === 'relatorios') grafico(visao()); });
